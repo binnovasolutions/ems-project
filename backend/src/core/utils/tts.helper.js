@@ -59,7 +59,7 @@ class TtsHelper {
       const audioBuffer = Buffer.from(arrayBuffer);
       
       // Định vị tệp tin nằm gọn trong thư mục tạm của sự kiện ngày hôm đó
-      const fileKey = `binh/${folderName}/tts_${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`;
+      const fileKey = `uploads/Project_Binh/${folderName}/tts_${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`;
 
       // 3. Đẩy lên R2
       const command = new PutObjectCommand({

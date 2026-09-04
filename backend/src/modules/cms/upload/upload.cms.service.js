@@ -25,7 +25,7 @@ class UploadCmsService {
     // 2. Quy hoạch thư mục và tên file chuẩn n8n
     const targetFolder = folder && folder.trim() !== "" ? folder.trim().toLowerCase() : 'other';
     const finalFileName = `${targetFolder}_${formattedDate}_${fileName}`;
-    const fileKey = `binh/${targetFolder}/${finalFileName}`;
+    const fileKey = `uploads/Project_Binh/${targetFolder}/${finalFileName}`;
 
     logger.debug(`📦 [CMS UPLOAD] Khởi tạo cấu trúc fileKey trên R2: [${fileKey}]`);
 
