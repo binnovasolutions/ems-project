@@ -68,6 +68,24 @@ create trigger trg_event_last_update
 before update on event
 for each row execute function set_last_update();
 
+-- Tự sinh "Event_id" (mã hiển thị EVT0001, EVT0002...) khi tạo sự kiện mới nếu chưa có,
+-- vì event.cms.service.js::create() không tự set field này (frontend cũng không gửi lên).
+create sequence event_code_seq start 1;
+
+create or replace function generate_event_code()
+returns trigger as $$
+begin
+  if new."Event_id" is null then
+    new."Event_id" := 'EVT' || lpad(nextval('event_code_seq')::text, 4, '0');
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger trg_event_generate_code
+before insert on event
+for each row execute function generate_event_code();
+
 -- 3. VÉ / ĐĂNG KÝ (nối event <-> participant)
 create table event_ticket (
   id               uuid primary key default gen_random_uuid(),
