@@ -1,0 +1,86 @@
+// src/core/utils/tts.helper.js
+const { PutObjectCommand } = require('@aws-sdk/client-s3');
+const r2Client = require('./r2.util'); 
+const logger = require('./logger');
+
+class TtsHelper {
+  // Hàm dọn dẹp văn bản (Gỡ emoji, ký tự lạ)
+  cleanText(text) {
+    if (!text) return '';
+    let cleaned = text.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, '');
+    cleaned = cleaned.replace(/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/g, ' ');
+    return cleaned.trim();
+  }
+
+  async generateAndUploadTTS(fullname, gender) {
+    try {
+      const safeName = this.cleanText(fullname);
+      if (!safeName) return null;
+
+      // Xử lý danh xưng chuẩn phong cách phóng sự chuyên nghiệp
+      let honorific = 'Quý khách';
+      if (gender === 'male') {
+        honorific = 'Ông';
+      } else if (gender === 'female') {
+        honorific = 'Bà';
+      }
+
+      // Cấu trúc câu ghép mới theo yêu cầu
+      const textToRead = `Chào mừng ${honorific} ${safeName} tham dự sự kiện`;
+      logger.info(`🔊 [TTS] Bắt đầu gọi Viettel AI cho text: "${textToRead}"`);
+
+      // 1. Gọi API Viettel AI
+      const response = await fetch('https://viettelai.vn/tts/speech_synthesis', {
+        method: 'POST',
+        headers: {
+          'accept': '*/*',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          text: textToRead,
+          voice: "hn-phuongtrang", 
+          speed: 1,
+          tts_return_option: 3, 
+          token: process.env.VIETTEL_AI_ACCESS_KEY,
+          without_filter: false
+        })
+      });
+
+      if (!response.ok) throw new Error(`Lỗi API Viettel: ${response.status}`);
+      logger.info(`🔊 [TTS] Đã nhận âm thanh từ Viettel. Đang upload lên R2...`);
+
+      // 2. Trích xuất ngày tháng hiện tại (ddmm) để cấu hình thư mục động
+      const date = new Date();
+      const dd = String(date.getDate()).padStart(2, '0');
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const folderName = `event_welcome_${dd}${mm}`;
+
+      const arrayBuffer = await response.arrayBuffer();
+      const audioBuffer = Buffer.from(arrayBuffer);
+      
+      // Định vị tệp tin nằm gọn trong thư mục tạm của sự kiện ngày hôm đó
+      const fileKey = `binh/${folderName}/tts_${Date.now()}_${Math.random().toString(36).substring(7)}.mp3`;
+
+      // 3. Đẩy lên R2
+      const command = new PutObjectCommand({
+        Bucket: process.env.R2_BUCKET_NAME,
+        Key: fileKey,
+        Body: audioBuffer,
+        ContentType: 'audio/mpeg'
+      });
+
+      await r2Client.send(command);
+
+      const finalUrl = `${process.env.R2_PUBLIC_DOMAIN}/${fileKey}`;
+      logger.info(`🔊 [TTS] Thành công! Lưu tại thư mục [${folderName}] - Link: ${finalUrl}`);
+      
+      return finalUrl;
+
+    } catch (error) {
+      logger.error(`❌ [TTS] Lỗi xử lý giọng đọc: ${error.message}`);
+      return null; 
+    }
+  }
+}
+
+module.exports = new TtsHelper();

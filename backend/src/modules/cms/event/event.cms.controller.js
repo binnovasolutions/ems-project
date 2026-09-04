@@ -1,0 +1,97 @@
+// src/modules/cms/event/event.cms.controller.js
+const eventCmsService = require('./event.cms.service');
+const logger = require('../../../core/utils/logger');
+
+class EventCmsController {
+  
+  // --- 1. EVENT CRUD ---
+  async getList(req, res) {
+    try {
+      const page = parseInt(req.query.page) || 1;
+      const limit = parseInt(req.query.limit) || 50;
+      const status = req.query.status || 'all';
+
+      const result = await eventCmsService.getList(page, limit, status);
+      return res.json({ status: 'success', error_code: null, message: 'Lấy dữ liệu thành công', data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi getList:', error.message);
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  async getDetail(req, res) {
+    try {
+      const id = req.query.id;
+      if (!id) return res.status(400).json({ status: 'failed', message: 'Thiếu mã định danh id' });
+
+      const result = await eventCmsService.getDetail(id);
+      return res.json({ status: 'success', error_code: null, message: 'Lấy dữ liệu thành công', data: result });
+    } catch (error) {
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  async create(req, res) {
+    try {
+      const result = await eventCmsService.create(req.body);
+      return res.json({ status: 'success', error_code: null, message: 'Khởi tạo thành công', data: result });
+    } catch (error) {
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  async update(req, res) {
+    try {
+      if (!req.body.id) return res.status(400).json({ status: 'failed', message: 'Thiếu ID cần cập nhật' });
+      await eventCmsService.update(req.body);
+      return res.json({ status: 'success', error_code: null, message: 'Cập nhật dữ liệu thành công' });
+    } catch (error) {
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  // --- 2. TICKET & CHECK-IN ---
+  async getTicketList(req, res) {
+    try {
+      const eventId = req.query.Event_id; 
+      if (!eventId) return res.status(400).json({ status: 'failed', message: 'Thiếu Event_id' });
+
+      const result = await eventCmsService.getTicketList(eventId);
+      return res.json({ status: 'success', error_code: null, message: 'Lấy dữ liệu thành công', data: result });
+    } catch (error) {
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  async updateTicket(req, res) {
+    try {
+      const { Ticket_id, Status_ticket } = req.body;
+      if (!Ticket_id || !Status_ticket) {
+        return res.status(400).json({ status: 'failed', message: 'Thiếu mã vé hoặc trạng thái' });
+      }
+
+      const result = await eventCmsService.updateTicket(Ticket_id, Status_ticket);
+      return res.json({ status: 'success', error_code: null, message: 'Cập nhật thành công', data: result });
+    } catch (error) {
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
+  // --- 3. LED SCREEN REALTIME ---
+  async updateLedScreen(req, res) {
+    try {
+      const payload = req.body; // Bắt toàn bộ dữ liệu bắn lên từ UI
+      if (!payload.event_id) {
+        return res.status(400).json({ status: 'failed', message: 'Thiếu mã sự kiện (event_id) để bắn LED' });
+      }
+
+      await eventCmsService.updateLedScreen(payload);
+      return res.json({ status: 'success', error_code: null, message: 'Đã bắn tín hiệu lên màn hình LED' });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi updateLedScreen:', error.message);
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+}
+
+module.exports = new EventCmsController();
