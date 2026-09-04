@@ -134,7 +134,7 @@ export default function EventCreate() {
   };
 
   // Các class CSS đồng bộ trang Detail
-  const inputClass = `w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none transition-colors bg-white text-gray-900 focus:border-[#990000] focus:ring-1 focus:ring-red-100`;
+  const inputClass = `w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none transition-colors bg-white text-gray-900 focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100`;
   const labelClass = "block text-sm font-semibold text-gray-700 mb-1";
 
   return (
@@ -152,7 +152,7 @@ export default function EventCreate() {
         
         {/* TOP HEADER */}
         <div className="pb-4 border-b border-gray-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <h2 className="text-xl font-bold text-[#990000] flex items-center gap-2">
+          <h2 className="text-xl font-bold text-[#1e3a8a] flex items-center gap-2">
             <i className="ph ph-calendar-plus"></i> Thêm mới sự kiện
           </h2>
 
@@ -164,7 +164,7 @@ export default function EventCreate() {
               type="button" 
               onClick={handleCreate} 
               disabled={isSaving} 
-              className="px-6 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#990000] text-white border-[#990000] hover:bg-[#7a0000] active:scale-95 flex-1 md:flex-none"
+              className="px-6 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95 flex-1 md:flex-none"
             >
               {isSaving ? <i className="ph ph-spinner animate-spin"></i> : <i className="ph ph-floppy-disk"></i>}
               {isSaving ? 'Đang tạo...' : 'Tạo sự kiện'}

@@ -174,7 +174,7 @@ export default function EventLedScreen() {
 
       {/* 3. LỚP MẶT NẠ ĐEN & GRADIENT: Làm dịu nền để nổi bật chữ và Avatar lên */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] z-0"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#990000]/30 via-transparent to-[#000000]/90 z-0"></div>
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#1e3a8a]/30 via-transparent to-[#000000]/90 z-0"></div>
 
       {currentGuest ? (
         // HIỂN THỊ THÔNG TIN KHÁCH

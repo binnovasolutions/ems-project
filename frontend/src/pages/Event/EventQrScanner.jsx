@@ -206,7 +206,7 @@ export default function EventQrScanner() {
     return (
       <div className="min-h-[100vh] flex items-center justify-center p-4 animate-fade-in font-sans bg-gray-50">
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 md:p-8 max-w-md w-full">
-          <div className="w-16 h-16 bg-red-50 text-[#990000] rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 bg-blue-50 text-[#1e3a8a] rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="ph ph-qr-code text-4xl"></i>
           </div>
           
@@ -219,7 +219,7 @@ export default function EventQrScanner() {
               <select 
                 value={selectedGate}
                 onChange={(e) => setSelectedGate(e.target.value)}
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#990000] text-gray-800"
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm font-semibold focus:outline-none focus:border-[#1e3a8a] text-gray-800"
               >
                 <option value="">Mặc định (tất cả)</option>
                 {AVAILABLE_GATES.map(g => (
@@ -234,7 +234,7 @@ export default function EventQrScanner() {
                 <button
                   type="button"
                   onClick={() => setIsAutoMode(false)}
-                  className={`flex-1 py-2.5 text-sm font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${!isAutoMode ? 'bg-white text-[#990000] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                  className={`flex-1 py-2.5 text-sm font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${!isAutoMode ? 'bg-white text-[#1e3a8a] shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                 >
                   <i className="ph ph-hand-pointing text-lg"></i> Thủ công
                 </button>
@@ -252,7 +252,7 @@ export default function EventQrScanner() {
               <button
                 type="button"
                 onClick={() => setIsSetupDone(true)}
-                className="w-full bg-[#990000] hover:bg-[#7a0000] text-white font-bold py-3.5 rounded-xl transition-all shadow-md active:scale-95 flex items-center justify-center gap-2 text-sm"
+                className="w-full bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold py-3.5 rounded-xl transition-all shadow-md active:scale-95 flex items-center justify-center gap-2 text-sm"
               >
                 <i className="ph ph-camera-rotate text-xl"></i> Kích hoạt Camera Quét
               </button>
@@ -365,7 +365,7 @@ export default function EventQrScanner() {
                 <p className="text-[11px] text-gray-600 truncate mt-1">
                   {guestInfo.Position || 'Chưa cập nhật chức vụ'}
                 </p>
-                <p className="text-[11px] font-bold text-[#990000] truncate mt-0.5">
+                <p className="text-[11px] font-bold text-[#1e3a8a] truncate mt-0.5">
                   {guestInfo.Company || 'Chưa cập nhật đơn vị'}
                 </p>
               </div>
@@ -435,7 +435,7 @@ export default function EventQrScanner() {
             <button
               type="button"
               onClick={handleWelcomeLed}
-              className="flex-[2] py-4 px-4 bg-[#990000] hover:bg-[#7a0000] text-white font-bold rounded-xl text-sm transition-all shadow-[0_0_20px_rgba(153,0,0,0.4)] active:scale-95 flex items-center justify-center gap-2"
+              className="flex-[2] py-4 px-4 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-xl text-sm transition-all shadow-[0_0_20px_rgba(153,0,0,0.4)] active:scale-95 flex items-center justify-center gap-2"
             >
               <i className="ph ph-hand-waving text-lg"></i> Chào mừng
             </button>

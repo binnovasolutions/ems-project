@@ -10,7 +10,7 @@ export default function Forbidden403() {
         
         {/* Khối Icon cảnh báo */}
         <div className="relative inline-flex items-center justify-center w-24 h-24 bg-red-50 rounded-full mb-6 border-4 border-red-100 shadow-sm">
-          <i className="ph ph-shield-warning text-5xl text-[#990000]"></i>
+          <i className="ph ph-shield-warning text-5xl text-[#1e3a8a]"></i>
           <div className="absolute top-0 right-0 w-6 h-6 bg-yellow-400 rounded-full border-2 border-white flex items-center justify-center shadow-sm">
             <i className="ph ph-lock-key text-xs text-white font-bold"></i>
           </div>
@@ -33,7 +33,7 @@ export default function Forbidden403() {
           
           <Link 
             to="/" 
-            className="w-full sm:w-auto px-6 py-2.5 bg-[#990000] text-white font-bold rounded-lg hover:bg-[#7a0000] transition-colors shadow-md flex items-center justify-center gap-2 active:scale-95 border border-[#990000]"
+            className="w-full sm:w-auto px-6 py-2.5 bg-[#1e3a8a] text-white font-bold rounded-lg hover:bg-[#172554] transition-colors shadow-md flex items-center justify-center gap-2 active:scale-95 border border-[#1e3a8a]"
           >
             <i className="ph ph-house text-lg"></i> Về trang chủ
           </Link>

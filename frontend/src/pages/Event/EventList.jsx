@@ -104,8 +104,8 @@ export default function EventList() {
 
   const getSortIcon = (columnKey) => {
     if (sortConfig.key !== columnKey) return <i className="ph ph-arrows-down-up text-gray-300 ml-1"></i>;
-    if (sortConfig.direction === 'asc') return <i className="ph ph-sort-ascending text-[#990000] ml-1 font-bold"></i>;
-    if (sortConfig.direction === 'desc') return <i className="ph ph-sort-descending text-[#990000] ml-1 font-bold"></i>;
+    if (sortConfig.direction === 'asc') return <i className="ph ph-sort-ascending text-[#1e3a8a] ml-1 font-bold"></i>;
+    if (sortConfig.direction === 'desc') return <i className="ph ph-sort-descending text-[#1e3a8a] ml-1 font-bold"></i>;
     return <i className="ph ph-arrows-down-up text-gray-300 ml-1"></i>;
   };
 
@@ -224,7 +224,7 @@ export default function EventList() {
                 placeholder="Tìm theo tên sự kiện, mã sự kiện..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-100 focus:border-[#990000] outline-none transition bg-gray-50 focus:bg-white text-sm"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-100 focus:border-[#1e3a8a] outline-none transition bg-gray-50 focus:bg-white text-sm"
               />
               {searchTerm && (
                 <button onClick={() => setSearchTerm('')} className="absolute right-3 top-2.5 text-gray-400 hover:text-red-600 transition">
@@ -244,7 +244,7 @@ export default function EventList() {
                   onClick={() => handleTabChange(tab.id)}
                   className={`flex-1 md:flex-none px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 ${
                     currentTab === tab.id 
-                      ? 'bg-white text-[#990000] shadow-sm border border-gray-200' 
+                      ? 'bg-white text-[#1e3a8a] shadow-sm border border-gray-200' 
                       : 'text-gray-500 hover:text-gray-800 border border-transparent'
                   }`}
                 >
@@ -263,7 +263,7 @@ export default function EventList() {
             </button>
             <Link 
               to="/event/add" 
-              className="flex-1 xl:flex-none bg-[#990000] hover:bg-[#7a0000] text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap"
+              className="flex-1 xl:flex-none bg-[#1e3a8a] hover:bg-[#172554] text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap"
             >
               <i className="ph ph-plus-circle text-lg"></i> Thêm sự kiện
             </Link>
@@ -273,24 +273,24 @@ export default function EventList() {
         <div className="overflow-x-auto border border-gray-200 rounded-lg">
           <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
             <thead>
-              <tr className="bg-red-50/80 text-[#990000] text-[11px] uppercase tracking-wider border-b border-red-100 select-none">
-                <th className="py-3 px-4 font-bold w-[10%] cursor-pointer hover:bg-red-100/50 transition-colors" onClick={() => requestSort('Event_id')}>
+              <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
+                <th className="py-3 px-4 font-bold w-[10%] cursor-pointer hover:bg-blue-100/50 transition-colors" onClick={() => requestSort('Event_id')}>
                   <div className="flex items-center whitespace-nowrap">Mã sự kiện {getSortIcon('Event_id')}</div>
                 </th>
                 
-                <th className="py-3 px-4 font-bold w-[30%] cursor-pointer hover:bg-red-100/50 transition-colors" onClick={() => requestSort('Title')}>
+                <th className="py-3 px-4 font-bold w-[30%] cursor-pointer hover:bg-blue-100/50 transition-colors" onClick={() => requestSort('Title')}>
                   <div className="flex items-center whitespace-nowrap">Tên sự kiện {getSortIcon('Title')}</div>
                 </th>
                 
-                <th className="py-3 px-4 font-bold w-[15%] cursor-pointer hover:bg-red-100/50 transition-colors" onClick={() => requestSort('Start_time')}>
+                <th className="py-3 px-4 font-bold w-[15%] cursor-pointer hover:bg-blue-100/50 transition-colors" onClick={() => requestSort('Start_time')}>
                   <div className="flex items-center whitespace-nowrap">Thời gian {getSortIcon('Start_time')}</div>
                 </th>
 
-                <th className="py-3 px-2 font-bold w-[7%] cursor-pointer hover:bg-red-100/50 transition-colors" onClick={() => requestSort('Priority')}>
+                <th className="py-3 px-2 font-bold w-[7%] cursor-pointer hover:bg-blue-100/50 transition-colors" onClick={() => requestSort('Priority')}>
                   <div className="flex items-center justify-center whitespace-nowrap">Ưu tiên {getSortIcon('Priority')}</div>
                 </th>
 
-                <th className="py-3 px-2 font-bold w-[13%] cursor-pointer hover:bg-red-100/50 transition-colors" onClick={() => requestSort('Status_event')}>
+                <th className="py-3 px-2 font-bold w-[13%] cursor-pointer hover:bg-blue-100/50 transition-colors" onClick={() => requestSort('Status_event')}>
                   <div className="flex items-center justify-center whitespace-nowrap">Tiến độ {getSortIcon('Status_event')}</div>
                 </th>
                 
@@ -311,7 +311,7 @@ export default function EventList() {
                 displayEventList.map((item) => {
                   const isInactive = item.Event_active === 'inactive';
                   const rowClass = `transition-colors h-[70px] ${
-                    isInactive ? 'opacity-60 bg-gray-50 hover:bg-gray-100' : 'hover:bg-red-50/30 bg-white'
+                    isInactive ? 'opacity-60 bg-gray-50 hover:bg-gray-100' : 'hover:bg-blue-50/30 bg-white'
                   }`;
 
                   const priorityVal = parseInt(item.Priority) || 0;
@@ -324,7 +324,7 @@ export default function EventList() {
 
                   return (
                     <tr key={item.id} className={rowClass}>
-                      <td className="py-3 px-4 font-bold text-[#990000] text-[13px] font-mono">{item.Event_id}</td>
+                      <td className="py-3 px-4 font-bold text-[#1e3a8a] text-[13px] font-mono">{item.Event_id}</td>
                       
                       <td className="py-3 px-4 whitespace-normal break-words">
                         {/* Giữ nguyên chữ gốc, chỉ bỏ in đậm */}
@@ -360,7 +360,7 @@ export default function EventList() {
                       <td className="py-3 px-2 text-center">
                         <Link 
                           to={`/event/registrations/${item.Event_id}`} 
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#990000] hover:text-white hover:border-[#990000] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
                         >
                           <i className="ph ph-users-three text-sm"></i> Danh sách
                         </Link>
@@ -369,7 +369,7 @@ export default function EventList() {
                       <td className="py-3 px-2 text-center">
                         <Link 
                           to={`/event/${item.id}`} 
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-[#990000] text-[#990000] bg-white hover:bg-[#990000] hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#1e3a8a] hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
                         >
                           <i className="ph ph-gear text-sm"></i> Xem chi tiết
                         </Link>
@@ -411,12 +411,12 @@ export default function EventList() {
               <button 
                 onClick={handlePrevPage}
                 disabled={currentPage === 1 || loading}
-                className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-50 hover:text-[#990000] hover:border-gray-400 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-gray-300 disabled:hover:text-gray-600 transition shadow-sm"
+                className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-50 hover:text-[#1e3a8a] hover:border-gray-400 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-gray-300 disabled:hover:text-gray-600 transition shadow-sm"
               >
                 <i className="ph ph-caret-left font-bold text-base"></i>
               </button>
               
-              <div className="flex items-center gap-2 text-sm font-bold text-[#990000]">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#1e3a8a]">
                 Trang
                 <input 
                   type="number"
@@ -425,14 +425,14 @@ export default function EventList() {
                   onChange={handlePageInput}
                   onBlur={handlePageSubmit}
                   onKeyDown={handlePageSubmit}
-                  className="w-12 text-center border border-gray-300 rounded px-1 py-1 focus:outline-none focus:border-[#990000] focus:ring-1 focus:ring-red-100 text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-12 text-center border border-gray-300 rounded px-1 py-1 focus:outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 text-gray-900 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
               
               <button 
                 onClick={handleNextPage}
                 disabled={isNextDisabled}
-                className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-50 hover:text-[#990000] hover:border-gray-400 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-gray-300 disabled:hover:text-gray-600 transition shadow-sm"
+                className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-600 hover:bg-gray-50 hover:text-[#1e3a8a] hover:border-gray-400 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:border-gray-300 disabled:hover:text-gray-600 transition shadow-sm"
               >
                 <i className="ph ph-caret-right font-bold text-base"></i>
               </button>
@@ -445,7 +445,7 @@ export default function EventList() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in px-4">
           <div className="bg-white rounded-xl shadow-2xl border border-gray-200 p-6 w-full max-w-sm text-center transform transition-all scale-100">
             <div className="w-14 h-14 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-100">
-              <i className="ph ph-warning-circle text-3xl text-[#990000]"></i>
+              <i className="ph ph-warning-circle text-3xl text-red-600"></i>
             </div>
             <h3 className="text-lg font-bold text-gray-900 mb-2">Đã tải hết dữ liệu!</h3>
             <p className="text-sm text-gray-600 mb-6 leading-relaxed">
@@ -453,7 +453,7 @@ export default function EventList() {
             </p>
             <button 
               onClick={() => setShowEmptyAlert(false)}
-              className="w-full bg-[#990000] hover:bg-[#7a0000] text-white font-semibold py-2.5 rounded-lg transition-colors focus:ring-4 focus:ring-red-100 outline-none"
+              className="w-full bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold py-2.5 rounded-lg transition-colors focus:ring-4 focus:ring-blue-100 outline-none"
             >
               Đã hiểu
             </button>

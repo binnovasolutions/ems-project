@@ -171,7 +171,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-semibold text-gray-600">Trạng thái</label>
-            <select name="status" value={serverFilters.status} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#990000] shadow-sm">
+            <select name="status" value={serverFilters.status} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#1e3a8a] shadow-sm">
               <option value="all">Tất cả</option>
               <option value="active">Hoạt động</option>
               <option value="inactive">Ngưng HĐ</option>
@@ -180,7 +180,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
 
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-semibold text-gray-600">Giới tính</label>
-            <select name="gender" value={serverFilters.gender} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#990000] shadow-sm">
+            <select name="gender" value={serverFilters.gender} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#1e3a8a] shadow-sm">
               <option value="all">Tất cả</option>
               <option value="male">Nam</option>
               <option value="female">Nữ</option>
@@ -189,7 +189,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
 
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-semibold text-gray-600">Hội phí</label>
-            <select name="fee_status" value={serverFilters.fee_status} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#990000] shadow-sm">
+            <select name="fee_status" value={serverFilters.fee_status} onChange={handleFilterChange} className="w-full px-2 py-1.5 border border-gray-300 rounded bg-white text-[11px] outline-none focus:border-[#1e3a8a] shadow-sm">
               <option value="all">Tất cả</option>
               <option value="done">Đã đóng</option>
               <option value="donot">Chưa đóng</option>
@@ -201,7 +201,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
           type="button" 
           onClick={() => loadAuthors(1, false)} 
           disabled={loading} 
-          className="w-full bg-[#990000] hover:bg-[#7a0000] text-white py-2 mt-1 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-sm active:scale-[0.98]"
+          className="w-full bg-[#1e3a8a] hover:bg-[#172554] text-white py-2 mt-1 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-sm active:scale-[0.98]"
         >
           <i className={`ph ph-magnifying-glass text-sm ${loading ? 'animate-spin ph-spinner-gap' : ''}`}></i>
           {loading ? 'ĐANG TẢI DỮ LIỆU...' : 'TẢI DANH SÁCH THEO ĐIỀU KIỆN'}
@@ -217,7 +217,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
 
       {/* HIỂN THỊ DANH SÁCH CÁC ID ĐÃ CHỌN TRỰC QUAN */}
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 p-2.5 bg-red-50/50 border border-red-100 rounded-lg max-h-[85px] overflow-y-auto custom-scrollbar">
+        <div className="flex flex-wrap gap-1.5 p-2.5 bg-blue-50/50 border border-blue-100 rounded-lg max-h-[85px] overflow-y-auto custom-scrollbar">
           {selectedIds.map(id => {
             // Dò tìm tên hội viên từ danh sách đã tải
             const matchedAuthor = authors.find(a => (returnType === 'uuid' ? a.id : (a.Member_id || a.Mem_id)) === id);
@@ -225,12 +225,12 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
             const displayName = matchedAuthor ? matchedAuthor.Member_fullname : id;
 
             return (
-              <span key={id} className="bg-white border border-red-200 text-[#990000] pl-2 pr-1 py-1 rounded-md text-[10px] font-bold shadow-sm flex items-center gap-1" title={id}>
+              <span key={id} className="bg-white border border-blue-200 text-[#1e3a8a] pl-2 pr-1 py-1 rounded-md text-[10px] font-bold shadow-sm flex items-center gap-1" title={id}>
                 {displayName}
                 <button 
                   type="button" 
                   onClick={(e) => { e.stopPropagation(); handleToggleSelect(id); }} 
-                  className="hover:bg-red-100 text-red-400 hover:text-[#990000] p-0.5 rounded transition-colors flex items-center justify-center"
+                  className="hover:bg-blue-100 text-red-400 hover:text-[#1e3a8a] p-0.5 rounded transition-colors flex items-center justify-center"
                 >
                   <i className="ph ph-x"></i>
                 </button>
@@ -249,7 +249,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
             placeholder="Tìm Tên, Mã HV, SĐT, Email, Công ty..." 
             value={searchTerm} 
             onChange={e => setSearchTerm(e.target.value)} 
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:border-[#990000] focus:ring-1 focus:ring-red-100 bg-white transition-all shadow-sm" 
+            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white transition-all shadow-sm" 
           />
         </div>
       )}
@@ -263,7 +263,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
           </div>
         ) : loading ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
-            <i className="ph ph-spinner-gap animate-spin text-3xl text-[#990000]"></i>
+            <i className="ph ph-spinner-gap animate-spin text-3xl text-[#1e3a8a]"></i>
             <span className="text-[11px] font-medium uppercase tracking-widest">Đang tải dữ liệu...</span>
           </div>
         ) : filteredAuthors.length === 0 ? (
@@ -287,10 +287,10 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
                 key={memberId} 
                 className={`flex flex-col border rounded-lg transition-all ${
                   isSelected 
-                    ? 'bg-red-50/50 border-[#990000] shadow-sm' 
+                    ? 'bg-blue-50/50 border-[#1e3a8a] shadow-sm' 
                     : isInactive 
                       ? 'bg-gray-100 border-gray-100 opacity-70 grayscale-[30%]' 
-                      : 'bg-white border-gray-100 hover:border-red-200 shadow-sm'
+                      : 'bg-white border-gray-100 hover:border-blue-200 shadow-sm'
                 }`}
               >
                 {/* Phần Header Card */}
@@ -313,7 +313,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
                     {/* THÔNG TIN CƠ BẢN */}
                     <div className="flex flex-col min-w-0 gap-0.5 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`font-bold text-xs truncate ${isSelected ? 'text-[#990000]' : 'text-gray-900 group-hover:text-[#990000] transition-colors'}`}>
+                        <span className={`font-bold text-xs truncate ${isSelected ? 'text-[#1e3a8a]' : 'text-gray-900 group-hover:text-[#1e3a8a] transition-colors'}`}>
                           {a.Member_fullname}
                           {a.Member_alt_name && <span className="font-normal text-gray-500"> - {a.Member_alt_name}</span>}
                         </span>
@@ -351,7 +351,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
                           const targetUUID = a.id || a.Mem_id; 
                           if (targetUUID) window.open(`/member/${targetUUID}`, '_blank');
                         }}
-                        className="text-[10px] font-bold text-[#990000] bg-white px-2 py-1.5 rounded border border-red-200 hover:bg-red-50 transition-colors whitespace-nowrap flex items-center gap-1 shadow-sm"
+                        className="text-[10px] font-bold text-[#1e3a8a] bg-white px-2 py-1.5 rounded border border-blue-200 hover:bg-blue-50 transition-colors whitespace-nowrap flex items-center gap-1 shadow-sm"
                         title="Mở tab xem chi tiết hội viên"
                       >
                         <i className="ph ph-arrow-square-out text-sm"></i> XEM TRƯỚC
@@ -359,13 +359,13 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
                     )}
 
                     {/* DẤU TÍCH CHỌN */}
-                    <i className={`text-xl transition-all ${isSelected ? 'ph-fill ph-check-circle text-[#990000]' : 'ph ph-circle text-gray-300 opacity-0 group-hover:opacity-100 group-hover:text-[#990000]'}`}></i>
+                    <i className={`text-xl transition-all ${isSelected ? 'ph-fill ph-check-circle text-[#1e3a8a]' : 'ph ph-circle text-gray-300 opacity-0 group-hover:opacity-100 group-hover:text-[#1e3a8a]'}`}></i>
                     
                     {/* MŨI TÊN XỔ XUỐNG ACCORDION */}
                     <button 
                       type="button"
                       onClick={(e) => toggleExpand(e, memberId)}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors border ${isExpanded ? 'bg-red-100 text-[#990000] border-red-200' : 'bg-gray-100 text-gray-500 border-transparent hover:bg-gray-200'}`}
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors border ${isExpanded ? 'bg-blue-100 text-[#1e3a8a] border-blue-200' : 'bg-gray-100 text-gray-500 border-transparent hover:bg-gray-200'}`}
                     >
                       <i className={`ph ph-caret-down text-sm transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}></i>
                     </button>
@@ -420,7 +420,7 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
               type="button" 
               onClick={() => loadAuthors(page + 1, true)} 
               disabled={loadingMore} 
-              className="w-full py-2 bg-white border border-gray-200 text-gray-600 hover:bg-red-50 hover:text-[#990000] hover:border-red-200 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-sm"
+              className="w-full py-2 bg-white border border-gray-200 text-gray-600 hover:bg-blue-50 hover:text-[#1e3a8a] hover:border-blue-200 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-sm"
             >
               {loadingMore ? <><i className="ph ph-spinner animate-spin"></i> Đang tải thêm...</> : <><i className="ph ph-caret-down text-sm"></i> Tải thêm danh sách</>}
             </button>

@@ -42,7 +42,7 @@ export default function MediaLibrary() {
       )}
 
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-[#990000] flex items-center gap-2">
+        <h2 className="text-xl font-bold text-[#1e3a8a] flex items-center gap-2">
           <i className="ph ph-image-square text-2xl"></i> Trình quản lý Media
         </h2>
       </div>
@@ -87,7 +87,7 @@ export default function MediaLibrary() {
           <button 
             type="button"
             onClick={handleOpenLibrary}
-            className="px-8 py-3 bg-[#990000] hover:bg-[#7a0000] text-white rounded-xl text-sm font-bold shadow-md transition flex items-center gap-2"
+            className="px-8 py-3 bg-[#1e3a8a] hover:bg-[#172554] text-white rounded-xl text-sm font-bold shadow-md transition flex items-center gap-2"
           >
             <i className="ph ph-folders text-xl"></i> Mở Thư Viện Media Hệ Thống
           </button>

@@ -135,7 +135,7 @@ export default function EventDetail() {
   };
 
   const inputClass = `w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none transition-colors ${
-    !isEditMode ? 'bg-gray-100 text-gray-600 cursor-not-allowed border-gray-200' : 'bg-white text-gray-900 focus:border-[#990000] focus:ring-1 focus:ring-red-100'
+    !isEditMode ? 'bg-gray-100 text-gray-600 cursor-not-allowed border-gray-200' : 'bg-white text-gray-900 focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100'
   }`;
   const lockedInputClass = "w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm bg-gray-100 text-gray-500 font-medium cursor-not-allowed focus:outline-none";
   const labelClass = "block text-sm font-semibold text-gray-700 mb-1";
@@ -277,7 +277,7 @@ export default function EventDetail() {
       {/* TOÀN BỘ NỘI DUNG TRONG KHUNG TRẮNG */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
         <div className="pb-4 border-b border-gray-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <h2 className="text-xl font-bold text-[#990000] flex items-center gap-2">
+          <h2 className="text-xl font-bold text-[#1e3a8a] flex items-center gap-2">
             <i className="ph ph-calendar-check"></i> Chi tiết sự kiện
           </h2>
 
@@ -287,17 +287,17 @@ export default function EventDetail() {
                 <button type="button" onClick={() => { setEvent(JSON.parse(JSON.stringify(originalEvent))); setIsEditMode(false); }} className="px-4 py-2 rounded-lg font-semibold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-x"></i> Hủy
                 </button>
-                <button type="button" onClick={handleUpdate} disabled={!isDirty || isSaving} className={`px-6 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm flex-1 md:flex-none border ${isDirty ? 'bg-[#990000] text-white border-[#990000] hover:bg-[#7a0000] active:scale-95' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}`}>
+                <button type="button" onClick={handleUpdate} disabled={!isDirty || isSaving} className={`px-6 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm flex-1 md:flex-none border ${isDirty ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}`}>
                   {isSaving ? <i className="ph ph-spinner animate-spin"></i> : <i className="ph ph-floppy-disk"></i>}
                   {isSaving ? 'Đang lưu...' : 'Lưu cập nhật'}
                 </button>
               </>
             ) : (
               <>
-                <Link to={`/event/registrations/${event.Event_id}`} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-[#990000] hover:text-[#990000] active:scale-95 flex-1 md:flex-none">
+                <Link to={`/event/registrations/${event.Event_id}`} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-[#1e3a8a] hover:text-[#1e3a8a] active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-users-three"></i> Danh sách đăng ký
                 </Link>
-                <button type="button" onClick={() => setIsEditMode(true)} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#990000] text-white border-[#990000] hover:bg-[#7a0000] active:scale-95 flex-1 md:flex-none">
+                <button type="button" onClick={() => setIsEditMode(true)} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-pencil-simple"></i> Chỉnh sửa sự kiện
                 </button>
                 <Link to="/event" className="bg-gray-100 hover:bg-gray-200 border border-gray-200 transition px-4 py-2 rounded-lg font-semibold text-sm text-gray-700 flex items-center justify-center gap-2 shadow-sm active:scale-95 flex-1 md:flex-none">
@@ -332,7 +332,7 @@ export default function EventDetail() {
                       </div>
                     )}
                     {event.Img_url && (
-                      <button type="button" onClick={() => copyToClipboard(event.Img_url, 'Đã sao chép link ảnh banner!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#990000] z-10" title="Sao chép link ảnh">
+                      <button type="button" onClick={() => copyToClipboard(event.Img_url, 'Đã sao chép link ảnh banner!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
                         <i className="ph ph-copy text-sm"></i>
                       </button>
                     )}
@@ -363,7 +363,7 @@ export default function EventDetail() {
                       </div>
                     )}
                     {event.Event_background && (
-                      <button type="button" onClick={() => copyToClipboard(event.Event_background, 'Đã sao chép link ảnh background!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#990000] z-10" title="Sao chép link ảnh">
+                      <button type="button" onClick={() => copyToClipboard(event.Event_background, 'Đã sao chép link ảnh background!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
                         <i className="ph ph-copy text-sm"></i>
                       </button>
                     )}
@@ -382,7 +382,7 @@ export default function EventDetail() {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Mã sự kiện</label><input type="text" readOnly value={event.Event_id || ''} className={`${lockedInputClass} text-[#990000]`} /></div>
+              <div><label className="block text-sm font-semibold text-gray-700 mb-1">Mã sự kiện</label><input type="text" readOnly value={event.Event_id || ''} className={`${lockedInputClass} text-[#1e3a8a]`} /></div>
               <div><label className="block text-sm font-semibold text-gray-700 mb-1">System ID</label><input type="text" readOnly value={event.id || ''} className={lockedInputClass} /></div>
             </div>
 
@@ -543,7 +543,7 @@ export default function EventDetail() {
                   <div className="bg-white border border-gray-200 rounded-lg p-2 shadow-inner flex flex-col gap-2">
                     <div className="flex justify-between items-center px-1">
                       <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Preview Audio</span>
-                      <button type="button" onClick={() => copyToClipboard(event.Event_intro_audio, "Đã sao chép link nhạc!")} className="text-gray-400 hover:text-[#990000]" title="Sao chép link nhạc">
+                      <button type="button" onClick={() => copyToClipboard(event.Event_intro_audio, "Đã sao chép link nhạc!")} className="text-gray-400 hover:text-[#1e3a8a]" title="Sao chép link nhạc">
                         <i className="ph ph-copy"></i>
                       </button>
                     </div>
@@ -572,7 +572,7 @@ export default function EventDetail() {
                 </div>
               </div>
               <div className="border-t border-gray-200 pt-3 mt-1">
-                <button type="button" onClick={() => copyToClipboard(`/events/${event.Event_id}`, "Đã sao chép liên kết nội bộ!")} className="w-full text-xs font-bold text-white bg-[#990000] px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#7a0000] transition-colors active:scale-95 shadow-md">
+                <button type="button" onClick={() => copyToClipboard(`/events/${event.Event_id}`, "Đã sao chép liên kết nội bộ!")} className="w-full text-xs font-bold text-white bg-[#1e3a8a] px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#172554] transition-colors active:scale-95 shadow-md">
                   <i className="ph ph-link text-base"></i> Sao chép liên kết nội bộ
                 </button>
               </div>

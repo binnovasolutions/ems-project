@@ -265,7 +265,7 @@ export default function EventRegistrations() {
   const SkeletonRow = () => (
     <tr className="animate-pulse bg-white border-b border-gray-50 h-[65px]">
       <td className="py-2 px-4">
-        <div className="h-[26px] bg-red-50 rounded w-[85px]"></div>
+        <div className="h-[26px] bg-blue-50 rounded w-[85px]"></div>
       </td>
       <td className="py-2 px-4">
         <div className="flex items-center gap-3">
@@ -317,7 +317,7 @@ export default function EventRegistrations() {
                 
                 <p className="text-sm text-gray-600 text-center mb-6 leading-relaxed">
                   Bạn có chắc chắn muốn {confirmModal.nextStatus === 'checked-in' ? 'cập nhật trạng thái thành' : 'hủy trạng thái'} <span className={`font-bold whitespace-nowrap ${confirmModal.nextStatus === 'checked-in' ? 'text-green-600' : 'text-red-600'}`}>{confirmModal.nextStatus === 'checked-in' ? 'Đã check-in ' : 'Chưa check-in '}</span>
-                  cho mã vé <span className="font-mono font-bold text-[#990000] whitespace-nowrap">{confirmModal.ticketId}</span>?
+                  cho mã vé <span className="font-mono font-bold text-[#1e3a8a] whitespace-nowrap">{confirmModal.ticketId}</span>?
                 </p>
                 
                 <div className="flex items-center gap-3">
@@ -353,7 +353,7 @@ export default function EventRegistrations() {
                 
                 <h3 className="text-lg font-bold text-gray-900 text-center mb-1">Xác thực thành công</h3>
                 <p className="text-xs text-gray-400 text-center mb-4">
-                  Mã số vé: <span className="font-mono font-bold text-[#990000]">{confirmModal.ticketId}</span>
+                  Mã số vé: <span className="font-mono font-bold text-[#1e3a8a]">{confirmModal.ticketId}</span>
                 </p>
 
                 {confirmModal.guestInfo && (
@@ -374,7 +374,7 @@ export default function EventRegistrations() {
                       <p className="text-[11px] text-gray-600 truncate mt-0.5">
                         {confirmModal.guestInfo.Position || 'Chưa cập nhật chức vụ'}
                       </p>
-                      <p className="text-[11px] font-bold text-[#990000] truncate mt-0.5">
+                      <p className="text-[11px] font-bold text-[#1e3a8a] truncate mt-0.5">
                         {confirmModal.guestInfo.Company || 'Chưa cập nhật đơn vị'}
                       </p>
                     </div>
@@ -394,7 +394,7 @@ export default function EventRegistrations() {
                     type="button"
                     disabled={isConfirmLoading}
                     onClick={() => handleWelcomeLedFromModal(confirmModal.guestInfo)}
-                    className="flex-[2] py-2.5 px-4 bg-[#990000] hover:bg-[#7a0000] text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed text-xs shadow-sm"
+                    className="flex-[2] py-2.5 px-4 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed text-xs shadow-sm"
                   >
                     {isConfirmLoading ? (
                       <><i className="ph ph-spinner animate-spin text-sm"></i> Đang đẩy LED...</>
@@ -421,7 +421,7 @@ export default function EventRegistrations() {
         
         <div className="pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex flex-col">
-            <h2 className="text-lg font-bold text-[#990000] flex items-center gap-2">
+            <h2 className="text-lg font-bold text-[#1e3a8a] flex items-center gap-2">
               <i className="ph ph-address-book"></i> Quản lý danh sách đăng ký
             </h2>
           </div>
@@ -438,7 +438,7 @@ export default function EventRegistrations() {
                 className={`px-2 py-1 border rounded text-xs font-mono font-bold w-32 focus:outline-none transition-colors ${
                   isEventIdLocked 
                     ? 'bg-gray-200 text-gray-600 border-gray-300 cursor-not-allowed' 
-                    : 'bg-white text-gray-900 border-gray-400 focus:border-[#990000]'
+                    : 'bg-white text-gray-900 border-gray-400 focus:border-[#1e3a8a]'
                 }`}
               />
             </div>
@@ -447,8 +447,8 @@ export default function EventRegistrations() {
               onClick={handleEventIdAction}
               className={`px-3 py-1 text-xs font-bold rounded transition-colors active:scale-95 flex items-center gap-1 ${
                 isEventIdLocked 
-                  ? 'bg-white border border-gray-300 text-gray-700 hover:bg-[#990000] hover:text-white hover:border-[#990000]' 
-                  : 'bg-[#990000] text-white border border-[#990000] hover:bg-[#7a0000]'
+                  ? 'bg-white border border-gray-300 text-gray-700 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a]' 
+                  : 'bg-[#1e3a8a] text-white border border-[#1e3a8a] hover:bg-[#172554]'
               }`}
             >
               {isEventIdLocked ? <><i className="ph ph-lock-key-open"></i> Mở khóa</> : <><i className="ph ph-magnifying-glass"></i> Tìm</>}
@@ -466,7 +466,7 @@ export default function EventRegistrations() {
             <Link 
               to={selectedGate ? `/event/led-screen/${eventId}/${selectedGate}` : `/event/led-screen/${eventId}`} 
               target="_blank"
-              className="w-full lg:w-auto bg-white text-[#990000] hover:bg-[#990000] hover:text-white border border-[#990000] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+              className="w-full lg:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
               title="Mở màn hình LED ở tab mới"
             >
               <i className="ph ph-monitor-play text-base"></i> Màn hình LED
@@ -474,7 +474,7 @@ export default function EventRegistrations() {
 
             <Link 
               to="/event" 
-              className="w-full lg:w-auto bg-gray-100 hover:bg-[#990000] hover:text-white hover:border-[#990000] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+              className="w-full lg:w-auto bg-gray-100 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
             >
               <i className="ph ph-arrow-left"></i> Quay lại danh sách
             </Link>
@@ -483,7 +483,7 @@ export default function EventRegistrations() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-red-50 flex items-center justify-center border border-red-100 text-[#990000]">
+            <div className="w-8 h-8 rounded bg-blue-50 flex items-center justify-center border border-blue-100 text-[#1e3a8a]">
               <i className="ph ph-ticket text-lg font-bold"></i>
             </div>
             <div>
@@ -525,7 +525,7 @@ export default function EventRegistrations() {
                 placeholder="Tìm theo tên, mã vé, chức vụ..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-7 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-[#990000] focus:border-[#990000] outline-none transition bg-gray-50 focus:bg-white text-xs"
+                className="w-full pl-8 pr-7 py-1.5 border border-gray-300 rounded focus:ring-1 focus:ring-blue-100 focus:border-[#1e3a8a] outline-none transition bg-gray-50 focus:bg-white text-xs"
               />
               {searchTerm && (
                 <button onClick={() => setSearchTerm('')} className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-red-600 transition">
@@ -554,7 +554,7 @@ export default function EventRegistrations() {
                 className={`px-1.5 py-1 border rounded text-xs font-semibold w-24 focus:outline-none transition-colors ${
                   isGateLocked 
                     ? 'bg-gray-200 text-gray-600 border-gray-300 cursor-not-allowed' 
-                    : 'bg-white text-gray-900 border-gray-400 focus:border-[#990000]'
+                    : 'bg-white text-gray-900 border-gray-400 focus:border-[#1e3a8a]'
                 }`}
               >
                 <option value="">Mặc định</option>
@@ -567,8 +567,8 @@ export default function EventRegistrations() {
                 onClick={() => setIsGateLocked(!isGateLocked)}
                 className={`px-2 py-1 text-xs font-bold rounded transition-colors active:scale-95 flex items-center gap-1 border ${
                   isGateLocked 
-                    ? 'bg-white border-gray-300 text-gray-700 hover:bg-[#990000] hover:text-white hover:border-[#990000]' 
-                    : 'bg-[#990000] text-white border-[#990000] hover:bg-[#7a0000]'
+                    ? 'bg-white border-gray-300 text-gray-700 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a]' 
+                    : 'bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554]'
                 }`}
               >
                 {isGateLocked ? (
@@ -592,8 +592,8 @@ export default function EventRegistrations() {
                 onClick={() => setCurrentTab(tab.id)}
                 className={`flex-1 md:flex-none px-3 py-1 text-xs font-semibold rounded transition-colors duration-200 ${
                   currentTab === tab.id 
-                    ? 'bg-white text-[#990000] shadow-sm border border-gray-200' 
-                    : 'text-gray-500 hover:bg-[#990000] hover:text-white border border-transparent'
+                    ? 'bg-white text-[#1e3a8a] shadow-sm border border-gray-200' 
+                    : 'text-gray-500 hover:bg-[#1e3a8a] hover:text-white border border-transparent'
                 }`}
               >
                 {tab.label}
@@ -606,7 +606,7 @@ export default function EventRegistrations() {
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead>
-                <tr className="bg-red-50/80 text-[#990000] text-[11px] uppercase tracking-wider border-b border-red-100 select-none">
+                <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
                   <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
                   <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
@@ -635,7 +635,7 @@ export default function EventRegistrations() {
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead>
-                <tr className="bg-red-50/80 text-[#990000] text-[11px] uppercase tracking-wider border-b border-red-100 select-none">
+                <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
                   <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
                   <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
@@ -654,10 +654,10 @@ export default function EventRegistrations() {
 
                     return (
                       <React.Fragment key={rowKey}>
-                        <tr className={`transition-colors h-[65px] hover:bg-red-50/20 bg-white ${isExpanded ? 'border-b-0' : ''}`}>
+                        <tr className={`transition-colors h-[65px] hover:bg-blue-50/20 bg-white ${isExpanded ? 'border-b-0' : ''}`}>
                           
                           <td className="py-2 px-4">
-                            <span className="inline-block bg-red-50 text-[#990000] border border-red-100 px-2.5 py-1.5 rounded text-[11px] font-mono font-bold tracking-wider shadow-sm whitespace-nowrap">
+                            <span className="inline-block bg-blue-50 text-[#1e3a8a] border border-blue-100 px-2.5 py-1.5 rounded text-[11px] font-mono font-bold tracking-wider shadow-sm whitespace-nowrap">
                               {item.Ticket_id || '-'}
                             </span>
                           </td>
@@ -680,8 +680,8 @@ export default function EventRegistrations() {
                                       onClick={() => toggleRowExpansion(rowKey)}
                                       className={`shrink-0 flex items-center justify-center w-[22px] h-[22px] rounded border transition-colors ${
                                         isExpanded
-                                          ? 'border-[#990000] text-[#990000] bg-red-50'
-                                          : 'border-transparent text-gray-400 hover:border-[#990000] hover:text-[#990000]'
+                                          ? 'border-[#1e3a8a] text-[#1e3a8a] bg-blue-50'
+                                          : 'border-transparent text-gray-400 hover:border-[#1e3a8a] hover:text-[#1e3a8a]'
                                       }`}
                                       title="Xem thông tin liên hệ"
                                     >
@@ -716,7 +716,7 @@ export default function EventRegistrations() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="text-[10px] font-bold text-gray-400 uppercase w-16 shrink-0">Check-in:</span>
-                                <span className={`font-mono whitespace-nowrap ${isTicketCheckedIn ? 'text-[#990000] font-bold' : 'text-gray-400'}`}>
+                                <span className={`font-mono whitespace-nowrap ${isTicketCheckedIn ? 'text-[#1e3a8a] font-bold' : 'text-gray-400'}`}>
                                   {item.Checked_in_at ? formatDateTime(item.Checked_in_at) : '-'}
                                 </span>
                               </div>

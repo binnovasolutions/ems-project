@@ -43,7 +43,7 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 font-sans">
-      <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border-t-4 border-[#990000] animate-fade-in">
+      <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md border-t-4 border-[#1e3a8a] animate-fade-in">
         
         {/* Header */}
         <div className="text-center mb-8">
@@ -55,8 +55,8 @@ const Login = () => {
               className="w-full h-full object-contain"
             />
           </div>
-          <h1 className="text-1xl font-bold text-[#990000] uppercase tracking-wider mb-1">
-            binh-event
+          <h1 className="text-1xl font-bold text-[#1e3a8a] uppercase tracking-wider mb-1">
+            EMS
           </h1>
           <p className="text-gray-500 text-sm">Đăng nhập quản trị hệ thống</p>
         </div>
@@ -73,7 +73,7 @@ const Login = () => {
               </span>
               <input
                 type="text"
-                className="w-full pl-10 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-100 focus:border-[#990000] outline-none transition bg-gray-50 focus:bg-white"
+                className="w-full pl-10 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-100 focus:border-[#1e3a8a] outline-none transition bg-gray-50 focus:bg-white"
                 placeholder="Nhập tên đăng nhập"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -91,7 +91,7 @@ const Login = () => {
               </span>
               <input
                 type="password"
-                className="w-full pl-10 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-100 focus:border-[#990000] outline-none transition bg-gray-50 focus:bg-white"
+                className="w-full pl-10 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-100 focus:border-[#1e3a8a] outline-none transition bg-gray-50 focus:bg-white"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -102,7 +102,7 @@ const Login = () => {
 
           {/* Báo lỗi */}
           {error && (
-            <div className="text-[#990000] bg-red-50 p-3 rounded-lg text-sm font-medium text-center flex items-center justify-center gap-2 border border-red-100">
+            <div className="text-red-600 bg-red-50 p-3 rounded-lg text-sm font-medium text-center flex items-center justify-center gap-2 border border-red-100">
               <i className="ph ph-warning-circle text-lg"></i> {error}
             </div>
           )}
@@ -111,7 +111,7 @@ const Login = () => {
           <button 
             type="submit" 
             disabled={loading}
-            className="w-full bg-[#990000] hover:bg-[#7a0000] text-white font-bold py-3 rounded-lg transition duration-200 flex justify-center items-center shadow-md disabled:opacity-70 disabled:cursor-not-allowed mt-2"
+            className="w-full bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold py-3 rounded-lg transition duration-200 flex justify-center items-center shadow-md disabled:opacity-70 disabled:cursor-not-allowed mt-2"
           >
             {loading ? (
               <span className="flex items-center gap-2">
@@ -125,7 +125,7 @@ const Login = () => {
 
         {/* Footer */}
         <div className="mt-8 pt-6 border-t border-gray-100 text-center text-xs font-semibold text-gray-400 uppercase tracking-widest">
-          &copy; 2026 binh-event
+          &copy; 2026 EMS
         </div>
 
       </div>

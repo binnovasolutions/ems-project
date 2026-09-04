@@ -4,17 +4,15 @@ import { apiService } from '../services/api.service';
 import { ENDPOINTS } from '../constants/api';
 
 // Danh sách thư mục mặc định cố định hệ thống
+// 'event' đứng đầu vì mọi thứ mở Media Library từ trang Sự kiện (banner/background) mặc định vào đây.
+// 'avatar': ảnh khách tham dự (upload sau, khi có luồng thêm đăng ký).
+// 'logo', 'audio', 'other': dự phòng xử lý sau.
 const DEFAULT_FOLDERS = [
-  'ava_member',
-  'logo_company',
-  'company',
-  'business',
-  'offer',
   'event',
-  'banner',
-  'news',
-  'other',
-  'audio'
+  'avatar',
+  'logo',
+  'audio',
+  'other'
 ];
 
 // Helper kiểm tra file có phải audio dựa trên extension
@@ -411,7 +409,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
         {(isProcessing || deletingId) && (
           <div className="absolute inset-0 z-50 bg-white/50 backdrop-blur-[2px] flex flex-col items-center justify-center">
             <div className="bg-white px-6 py-4 rounded-xl shadow-xl flex items-center gap-3 font-bold text-gray-800 border border-gray-100">
-              <i className="ph ph-spinner animate-spin text-3xl text-[#990000]"></i>
+              <i className="ph ph-spinner animate-spin text-3xl text-[#1e3a8a]"></i>
               <span className="text-[15px]">{deletingId ? 'Đang xóa tệp...' : 'Đang xử lý...'}</span>
             </div>
           </div>
@@ -420,7 +418,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
         {/* Header Modal */}
         <div className="px-4 sm:px-6 py-3 sm:py-4 border-b flex justify-between items-center bg-gray-50">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg sm:text-xl font-bold text-[#990000] flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-bold text-[#1e3a8a] flex items-center gap-2">
               <i className="ph ph-image-square text-xl sm:text-2xl"></i> Thư viện Media
             </h2>
           </div>
@@ -444,7 +442,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                     onClick={() => handleSelectFolder(folder)}
                     className={`whitespace-nowrap md:w-full text-left px-3 md:px-3 py-2 md:py-2.5 rounded-lg text-sm font-medium transition-colors flex items-center justify-between min-w-max md:min-w-0 ${
                       selectedFolder === folder 
-                        ? 'bg-[#990000] text-white shadow-md' 
+                        ? 'bg-[#1e3a8a] text-white shadow-md' 
                         : 'text-gray-600 hover:bg-gray-200'
                     }`}
                   >
@@ -487,7 +485,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                       placeholder="Tìm tệp theo tên..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#990000] bg-gray-50 focus:bg-white transition-colors"
+                      className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-[#1e3a8a] bg-gray-50 focus:bg-white transition-colors"
                     />
                   </div>
 
@@ -521,7 +519,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                   <button 
                     type="button"
                     onClick={() => fileInputRef.current.click()}
-                    className="w-full md:w-auto justify-center px-4 py-2 rounded-lg text-sm font-bold shadow-md bg-[#990000] hover:bg-[#7a0000] text-white transition flex items-center gap-2 whitespace-nowrap"
+                    className="w-full md:w-auto justify-center px-4 py-2 rounded-lg text-sm font-bold shadow-md bg-[#1e3a8a] hover:bg-[#172554] text-white transition flex items-center gap-2 whitespace-nowrap"
                   >
                     <i className="ph ph-upload-simple text-lg"></i> Tải tệp lên
                   </button>
@@ -558,7 +556,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                         value={customFileName}
                         onChange={(e) => setCustomFileName(e.target.value)}
                         placeholder="Nhập tên file dễ nhớ..."
-                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-none focus:border-[#990000] transition-colors"
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono outline-none focus:border-[#1e3a8a] transition-colors"
                       />
                     </div>
                     
@@ -573,7 +571,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                       <button 
                         type="button"
                         onClick={confirmUpload} 
-                        className="flex-1 md:flex-none md:px-8 py-2.5 md:py-2 rounded-lg font-bold text-sm shadow-md transition flex items-center justify-center gap-2 bg-[#990000] hover:bg-[#7a0000] text-white"
+                        className="flex-1 md:flex-none md:px-8 py-2.5 md:py-2 rounded-lg font-bold text-sm shadow-md transition flex items-center justify-center gap-2 bg-[#1e3a8a] hover:bg-[#172554] text-white"
                       >
                         <i className="ph ph-floppy-disk text-lg"></i>
                         Xác nhận
@@ -594,14 +592,14 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                   {displayedMedia.map(item => (
                     <div 
                       key={item.id} 
-                      className="group relative border border-gray-200 rounded-lg overflow-hidden bg-white transition cursor-pointer hover:border-[#990000] hover:shadow-md"
+                      className="group relative border border-gray-200 rounded-lg overflow-hidden bg-white transition cursor-pointer hover:border-[#1e3a8a] hover:shadow-md"
                       onClick={() => onSelectImage(item.File_url)}
                     >
                       {/* KHỐI HIỂN THỊ HÌNH ẢNH HOẶC ICON AUDIO */}
                       <div className="aspect-video w-full bg-gray-100 flex items-center justify-center overflow-hidden relative">
                         {isAudioFile(item.File_url) ? (
                           <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 bg-gray-50 group-hover:bg-gray-200 transition-colors">
-                            <i className="ph ph-music-notes text-4xl mb-1 text-gray-400 group-hover:text-[#990000] transition-colors"></i>
+                            <i className="ph ph-music-notes text-4xl mb-1 text-gray-400 group-hover:text-[#1e3a8a] transition-colors"></i>
                             <span className="text-[10px] uppercase font-bold tracking-wider">Audio File</span>
                           </div>
                         ) : (
@@ -635,8 +633,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                         <p className="text-[10px] text-gray-400 mt-0.5">{new Date(item.Created_at).toLocaleDateString('vi-VN')}</p>
                       </div>
 
-                      <div className="absolute inset-0 bg-[#990000]/10 opacity-0 group-hover:opacity-100 transition-opacity flex justify-center items-center z-20 pointer-events-none hidden md:flex">
-                        <span className="bg-[#990000] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg transform scale-95 group-hover:scale-100 transition-all">Chọn tệp này</span>
+                      <div className="absolute inset-0 bg-[#1e3a8a]/10 opacity-0 group-hover:opacity-100 transition-opacity flex justify-center items-center z-20 pointer-events-none hidden md:flex">
+                        <span className="bg-[#1e3a8a] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg transform scale-95 group-hover:scale-100 transition-all">Chọn tệp này</span>
                       </div>
                     </div>
                   ))}

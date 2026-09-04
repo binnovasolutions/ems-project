@@ -45,7 +45,7 @@ function App() {
             className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full text-center relative animate-slide-up"
             onClick={(e) => e.stopPropagation()} // Chặn click xuyên thủng nền
           >
-            <div className="w-16 h-16 bg-red-50 text-[#990000] rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
               <i className="ph ph-warning-circle text-4xl"></i>
             </div>
             
@@ -60,7 +60,7 @@ function App() {
             <button 
               type="button"
               onClick={handleForceLogout}
-              className="w-full bg-[#990000] hover:bg-[#7a0000] text-white font-bold py-2.5 rounded-lg transition active:scale-95 shadow-sm"
+              className="w-full bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold py-2.5 rounded-lg transition active:scale-95 shadow-sm"
             >
               Đăng nhập lại
             </button>

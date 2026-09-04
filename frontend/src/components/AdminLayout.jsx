@@ -115,7 +115,7 @@ const AdminLayout = () => {
 
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden transition-all duration-300">
 
-        <header className="h-[65px] bg-[#990000] text-white flex items-center px-4 md:px-8 shadow-sm z-10 shrink-0 border-l border-white/10">
+        <header className="h-[65px] bg-[#1e3a8a] text-white flex items-center px-4 md:px-8 shadow-sm z-10 shrink-0 border-l border-white/10">
           <button
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
             className="mr-4 p-1.5 rounded-lg hover:bg-white/15 transition flex items-center justify-center focus:outline-none"

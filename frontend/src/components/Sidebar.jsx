@@ -43,13 +43,13 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
 
   return (
     <aside 
-      className={`fixed md:relative z-50 h-full bg-[#990000] shrink-0 transition-all duration-300 ease-in-out shadow-2xl md:shadow-none overflow-x-hidden ${
+      className={`fixed md:relative z-50 h-full bg-[#1e3a8a] shrink-0 transition-all duration-300 ease-in-out shadow-2xl md:shadow-none overflow-x-hidden ${
         isOpen 
           ? 'w-[240px] translate-x-0' 
           : 'w-[240px] md:w-[80px] -translate-x-full md:translate-x-0'
       }`}
     >
-      {/* Thêm CSS cho thanh cuộn màu đỏ */}
+      {/* Thêm CSS cho thanh cuộn màu xanh dương */}
       <style>{`
         .custom-scrollbar::-webkit-scrollbar {
           width: 6px;
@@ -58,11 +58,11 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
           background: transparent;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background-color: #7a0000; 
+          background-color: #172554;
           border-radius: 9999px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background-color: #5c0000;
+          background-color: #0f172a;
         }
       `}</style>
 
@@ -72,7 +72,7 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
         <div className={`px-6 py-5 border-b border-white/10 flex items-center shrink-0 ${isOpen ? 'justify-between' : 'justify-center md:px-0'}`}>
           <div className="flex items-center gap-3 justify-center w-full">
             <i className="ph ph-buildings text-3xl text-white"></i>
-            {isOpen && <span className="text-xl font-bold text-white tracking-wide transition-opacity duration-300">CMS YBA</span>}
+            {isOpen && <span className="text-xl font-bold text-white tracking-wide transition-opacity duration-300">EMS</span>}
           </div>
           <button className="md:hidden text-white/70 hover:text-white transition absolute right-4" onClick={() => setIsOpen(false)}>
             <i className="ph ph-x text-2xl"></i>
@@ -132,8 +132,8 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
                           to={child.path}
                           onClick={handleLinkClick}
                           className={`block w-full truncate py-2.5 pl-5 pr-4 text-sm rounded-md transition-colors my-[1px] ${
-                            // Đổi isChildActive thành nền trắng chữ đỏ ở đây
-                            isChildActive ? 'bg-white text-[#990000] font-medium' : 'text-white/70 hover:text-white hover:bg-white/10'
+                            // Đổi isChildActive thành nền trắng chữ xanh dương ở đây
+                            isChildActive ? 'bg-white text-[#1e3a8a] font-medium' : 'text-white/70 hover:text-white hover:bg-white/10'
                           }`}
                         >
                           {child.title}
@@ -150,7 +150,7 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
         {/* Thông tin tài khoản dưới cùng */}
         <div className={`p-5 border-t border-white/10 shrink-0 ${!isOpen ? 'flex flex-col items-center justify-center' : ''}`}>
           <div className={`flex items-center gap-3 mb-4 ${!isOpen ? 'justify-center' : ''}`}>
-            <div className="w-9 h-9 rounded-full bg-white text-[#990000] flex items-center justify-center font-bold shrink-0 shadow-sm" title={!isOpen ? userInfo?.name : ""}>
+            <div className="w-9 h-9 rounded-full bg-white text-[#1e3a8a] flex items-center justify-center font-bold shrink-0 shadow-sm" title={!isOpen ? userInfo?.name : ""}>
               {userInfo?.avatar || 'G'}
             </div>
             {isOpen && (
@@ -163,7 +163,7 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
           <button 
             onClick={onLogout}
             title={!isOpen ? "Đăng xuất" : ""}
-            className={`w-full p-2.5 bg-white text-[#990000] rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition shadow-sm ${!isOpen ? 'px-0 w-9 h-9' : ''}`}
+            className={`w-full p-2.5 bg-white text-[#1e3a8a] rounded-lg text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-100 transition shadow-sm ${!isOpen ? 'px-0 w-9 h-9' : ''}`}
           >
             <i className="ph ph-sign-out text-base"></i> {isOpen && 'Đăng xuất'}
           </button>
