@@ -13,7 +13,7 @@ class EventCmsService {
     const from = (page - 1) * limit;
     const to = from + limit - 1;
 
-    let query = supabase.from('binh_event')
+    let query = supabase.from('event')
       .select('id, Event_id, Title, Priority, Status_event, Event_active, Start_time, End_time, Deadline_time');
 
     if (status === 'active') {
@@ -33,7 +33,7 @@ class EventCmsService {
 
   async getDetail(id) {
     const { data, error } = await supabase
-      .from('binh_event')
+      .from('event')
       .select('id, Event_id, Title, Description, Content, Img_url, Event_background, Event_intro_audio, Target_audience, Priority, Start_time, End_time, Deadline_time, Status_event, Doc_private, Enable_doc, Event_feedback, Event_active, Created_at, Last_update')
       .eq('id', id)
       .single();
@@ -44,7 +44,7 @@ class EventCmsService {
 
   async create(payload) {
     const { data, error } = await supabase
-      .from('binh_event')
+      .from('event')
       .insert([{
         Title: payload.Title,
         Description: payload.Description,
@@ -72,7 +72,7 @@ class EventCmsService {
 
   async update(payload) {
     const { data, error } = await supabase
-      .from('binh_event')
+      .from('event')
       .update({
         Title: payload.Title,
         Description: payload.Description,
@@ -100,12 +100,12 @@ class EventCmsService {
 
   // ==========================================
   // NHÓM 2: VÉ & CHECK-IN
-  // (1 danh sách người tham dự duy nhất — binh_participant, không còn guest/member)
+  // (1 danh sách người tham dự duy nhất — participant, không còn guest/member)
   // ==========================================
 
   async getTicketList(eventId) {
     const { data: tickets, error: ticketErr } = await supabase
-      .from('binh_event_ticket')
+      .from('event_ticket')
       .select('*')
       .eq('Event_id', eventId);
 
@@ -117,7 +117,7 @@ class EventCmsService {
     let participantsMap = {};
     if (participantIds.length > 0) {
       const { data: participants, error: partErr } = await supabase
-        .from('binh_participant')
+        .from('participant')
         .select('*')
         .in('Participant_code', participantIds);
       if (partErr) throw partErr;
@@ -156,22 +156,22 @@ class EventCmsService {
   async updateTicket(ticketId, statusTicket) {
     const checkedInAt = statusTicket === 'checked-in' ? new Date().toISOString() : null;
     const { error: updateErr } = await supabase
-      .from('binh_event_ticket')
+      .from('event_ticket')
       .update({ Status_ticket: statusTicket, Checked_in_at: checkedInAt })
       .eq('Ticket_id', ticketId);
 
     if (updateErr) throw updateErr;
 
-    const { data: ticket } = await supabase.from('binh_event_ticket').select('*').eq('Ticket_id', ticketId).single();
+    const { data: ticket } = await supabase.from('event_ticket').select('*').eq('Ticket_id', ticketId).single();
     if (!ticket) return [];
 
     let p = {}, e = {};
     if (ticket.Participant_id) {
-      const { data } = await supabase.from('binh_participant').select('*').eq('Participant_code', ticket.Participant_id).single();
+      const { data } = await supabase.from('participant').select('*').eq('Participant_code', ticket.Participant_id).single();
       p = data || {};
     }
     if (ticket.Event_id) {
-      const { data } = await supabase.from('binh_event').select('*').eq('Event_id', ticket.Event_id).single();
+      const { data } = await supabase.from('event').select('*').eq('Event_id', ticket.Event_id).single();
       e = data || {};
     }
 
@@ -190,7 +190,7 @@ class EventCmsService {
   }
 
   // ==========================================
-  // NHÓM 3: MÀN HÌNH LED (Bảng binh_led_display)
+  // NHÓM 3: MÀN HÌNH LED (Bảng led_display)
   // ==========================================
   async updateLedScreen(payloadBody) {
     // 1. Chạy helper tạo giọng đọc mp3, truyền thêm thuộc tính giới tính
@@ -222,12 +222,12 @@ class EventCmsService {
     };
 
     const { error } = await supabase
-      .from('binh_led_display')
+      .from('led_display')
       .update({ Payload: displayPayload })
       .eq('id', 1);
 
     if (error) {
-      logger.error('❌ [CMS EVENT DB] Lỗi cập nhật binh_led_display:', error.message);
+      logger.error('❌ [CMS EVENT DB] Lỗi cập nhật led_display:', error.message);
       throw error;
     }
     return [];

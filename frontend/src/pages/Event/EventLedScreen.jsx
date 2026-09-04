@@ -122,7 +122,7 @@ export default function EventLedScreen() {
       .channel(channelName) 
       .on(
         'postgres_changes', 
-        { event: 'UPDATE', schema: 'public', table: 'binh_led_display' },
+        { event: 'UPDATE', schema: 'public', table: 'led_display' },
         (payload) => {
           const newData = payload.new?.Payload; 
 

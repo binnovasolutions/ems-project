@@ -4,7 +4,7 @@ const logger = require('../utils/logger');
 
 /**
  * Xác thực tài khoản quản trị.
- * Chỉ kiểm tra Token có tồn tại trong bảng binh_admin, lấy Role từ DB gắn vào req.admin.
+ * Chỉ kiểm tra Token có tồn tại trong bảng admin, lấy Role từ DB gắn vào req.admin.
  * Việc chặn theo role (admin / staff) do lớp route / frontend quyết định.
  */
 const adminAuthMiddleware = async (req, res, next) => {
@@ -18,7 +18,7 @@ const adminAuthMiddleware = async (req, res, next) => {
     const token = authHeader.replace('Bearer ', '').trim();
 
     const { data, error } = await supabase
-      .from('binh_admin')
+      .from('admin')
       .select('id, Fullname, Role')
       .eq('Token', token)
       .limit(1)

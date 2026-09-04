@@ -11,7 +11,7 @@ class AuthCmsService {
     try {
       // 1. Kiểm tra tài khoản đối chiếu thẳng với database
       const { data: user, error: userError } = await supabase
-        .from('binh_admin')
+        .from('admin')
         .select('*')
         .eq('Username', username)
         .eq('Password', password)
@@ -29,7 +29,7 @@ class AuthCmsService {
 
       // 3. Cập nhật dấu vết phiên làm việc (Session) và thiết bị truy cập vào DB
       const { error: updateError } = await supabase
-        .from('binh_admin')
+        .from('admin')
         .update({ Token: token, Device_infor: userAgent })
         .eq('id', user.id);
 

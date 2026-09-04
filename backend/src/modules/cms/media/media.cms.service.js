@@ -12,13 +12,13 @@ class MediaCmsService {
   async getMediaByFolder(folder) {
     // Gọi chính xác cột "Folder" và "Created_at" như trong Node Postgres của n8n
     const { data, error } = await supabase
-      .from('binh_media')
+      .from('media')
       .select('*')
       .eq('Folder', folder)
       .order('Created_at', { ascending: false });
 
     if (error) {
-      logger.error('❌ [CMS MEDIA DB] Lỗi Select bảng binh_media:', error.message);
+      logger.error('❌ [CMS MEDIA DB] Lỗi Select bảng media:', error.message);
       throw error;
     }
     
@@ -41,13 +41,13 @@ class MediaCmsService {
     logger.debug(`📦 [CMS MEDIA DB] Chuẩn bị Insert dữ liệu:`, payloadDB);
 
     const { data, error } = await supabase
-      .from('binh_media')
+      .from('media')
       .insert([payloadDB])
       .select('*')
       .single(); 
 
     if (error) {
-      logger.error('❌ [CMS MEDIA DB] Lỗi Insert vào binh_media:', error.message);
+      logger.error('❌ [CMS MEDIA DB] Lỗi Insert vào media:', error.message);
       throw error;
     }
     
@@ -62,12 +62,12 @@ class MediaCmsService {
     
     // Xóa trong DB trước
     const { error } = await supabase
-      .from('binh_media')
+      .from('media')
       .delete()
       .eq('id', id);
 
     if (error) {
-      logger.error('❌ [CMS MEDIA DB] Lỗi Delete dòng trong binh_media:', error.message);
+      logger.error('❌ [CMS MEDIA DB] Lỗi Delete dòng trong media:', error.message);
       throw error;
     }
 
