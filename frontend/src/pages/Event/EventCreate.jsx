@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { useMediaLibrary } from '../../contexts/MediaContext';
+import { isVideoUrl } from '../../utils/media';
 
 // Helper: Format ngày giờ dùng cho thẻ <input type="datetime-local"> (yyyy-MM-ddThh:mm)
 // Hàm này giúp dịch ngược giờ UTC về giờ Local (Việt Nam) để không bị nhảy giờ
@@ -207,11 +208,15 @@ export default function EventCreate() {
               <div className="flex flex-col gap-2.5 bg-gray-50 p-4 border border-gray-200 rounded-lg justify-between">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Ảnh Background sự kiện <span className="text-xs text-gray-400 font-normal">(Tùy chọn)</span>
+                    Ảnh / Video nền sự kiện <span className="text-xs text-gray-400 font-normal">(Tùy chọn)</span>
                   </label>
                   <div className="relative group aspect-video rounded-lg overflow-hidden border border-gray-300 shadow-sm bg-white w-full">
                     {event.Event_background ? (
-                      <img src={event.Event_background} alt="background" className="w-full h-full object-cover" />
+                      isVideoUrl(event.Event_background) ? (
+                        <video src={event.Event_background} muted loop autoPlay playsInline className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={event.Event_background} alt="background" className="w-full h-full object-cover" />
+                      )
                     ) : (
                       <div className="w-full h-full bg-white flex items-center justify-center text-gray-400 border border-gray-200 shadow-inner">
                         <i className="ph ph-image text-3xl opacity-40"></i>

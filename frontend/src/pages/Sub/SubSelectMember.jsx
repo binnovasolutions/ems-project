@@ -2,9 +2,9 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
+import { avatarFallback } from '../../utils/media';
 
-const DEFAULT_AVATAR_SVG = "https://ui-avatars.com/api/?name=H&background=ff0000&color=ffffff";
-const PAGE_LIMIT = 50; 
+const PAGE_LIMIT = 50;
 
 export default function SubSelectMember({ selectedIds = [], onChange, returnType = 'id', excludeIds = [] }) {
   const [authors, setAuthors] = useState([]);
@@ -302,10 +302,10 @@ export default function SubSelectMember({ selectedIds = [], onChange, returnType
                     {/* AVATAR */}
                     <div className={`relative shrink-0 ${isInactive ? 'opacity-80' : ''}`}>
                       <img 
-                        src={a.Member_avatar_url || DEFAULT_AVATAR_SVG} 
-                        className={`w-10 h-10 rounded-full object-cover border-2 bg-white ${avatarBorderClass}`} 
-                        alt="ava" 
-                        onError={(e) => { e.target.src = DEFAULT_AVATAR_SVG; }} 
+                        src={a.Member_avatar_url || avatarFallback(a.Member_fullname, 'ff0000')}
+                        className={`w-10 h-10 rounded-full object-cover border-2 bg-white ${avatarBorderClass}`}
+                        alt="ava"
+                        onError={(e) => { e.target.src = avatarFallback(a.Member_fullname, 'ff0000'); }}
                       />
                       <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-white ${!isInactive ? 'bg-green-500' : 'bg-red-500'}`}></span>
                     </div>

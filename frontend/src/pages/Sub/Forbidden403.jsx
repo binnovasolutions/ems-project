@@ -4,6 +4,11 @@ import { useNavigate, Link } from 'react-router-dom';
 export default function Forbidden403() {
   const navigate = useNavigate();
 
+  const handleLogout = () => {
+    ['binh_token', 'binh_fullname', 'binh_role', 'binh_perms'].forEach(k => localStorage.removeItem(k));
+    window.location.href = '/login';
+  };
+
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-4 font-sans animate-fade-in">
       <div className="text-center max-w-md">
@@ -37,6 +42,13 @@ export default function Forbidden403() {
           >
             <i className="ph ph-house text-lg"></i> Về trang chủ
           </Link>
+
+          <button
+            onClick={handleLogout}
+            className="w-full sm:w-auto px-6 py-2.5 bg-white text-red-600 font-bold border border-red-200 rounded-lg hover:bg-red-50 transition-colors shadow-sm flex items-center justify-center gap-2 active:scale-95"
+          >
+            <i className="ph ph-sign-out text-lg"></i> Đăng xuất
+          </button>
         </div>
 
       </div>

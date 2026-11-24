@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
+import { can } from '../../utils/permissions';
 
 export default function EventList() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -261,12 +262,14 @@ export default function EventList() {
             >
               <i className={`ph ph-arrows-clockwise text-lg ${loading ? 'animate-spin' : ''}`}></i> Làm mới
             </button>
-            <Link 
-              to="/event/add" 
-              className="flex-1 xl:flex-none bg-[#1e3a8a] hover:bg-[#172554] text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap"
-            >
-              <i className="ph ph-plus-circle text-lg"></i> Thêm sự kiện
-            </Link>
+            {can('event.edit') && (
+              <Link 
+                to="/event/add" 
+                className="flex-1 xl:flex-none bg-[#1e3a8a] hover:bg-[#172554] text-white px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center justify-center gap-2 shadow-sm whitespace-nowrap"
+              >
+                <i className="ph ph-plus-circle text-lg"></i> Thêm sự kiện
+              </Link>
+            )}
           </div>
         </div>
         
@@ -358,21 +361,25 @@ export default function EventList() {
                       <td className="py-3 px-2 truncate text-center">{renderStatusEvent(item.Status_event)}</td>
 
                       <td className="py-3 px-2 text-center">
-                        <Link 
-                          to={`/event/registrations/${item.Event_id}`} 
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
-                        >
-                          <i className="ph ph-users-three text-sm"></i> Danh sách
-                        </Link>
+                        {can('ticket.view') && (
+                          <Link 
+                            to={`/event/registrations/${item.Event_id}`} 
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                          >
+                            <i className="ph ph-users-three text-sm"></i> Danh sách
+                          </Link>
+                        )}
                       </td>
 
                       <td className="py-3 px-2 text-center">
-                        <Link 
-                          to={`/event/${item.id}`} 
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#1e3a8a] hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
-                        >
-                          <i className="ph ph-gear text-sm"></i> Xem chi tiết
-                        </Link>
+                        {can('event.edit') && (
+                          <Link 
+                            to={`/event/${item.id}`} 
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#1e3a8a] hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                          >
+                            <i className="ph ph-gear text-sm"></i> Xem chi tiết
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   );

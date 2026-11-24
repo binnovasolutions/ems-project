@@ -153,6 +153,85 @@ class EventCmsService {
     return result.sort((a, b) => new Date(b.Registered_at || 0) - new Date(a.Registered_at || 0));
   }
 
+  /**
+   * Thêm nhiều người tham dự cùng lúc (nhập tay / dán danh sách), tạo luôn participant + vé 'registered'.
+   * Participant_code dùng tiền tố M (manual) + timestamp để không đụng dải mã P000x do landing page sinh ra.
+   */
+  async importParticipants(eventId, rows) {
+    const genCode = () => `M${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
+
+    const cleanRows = (rows || [])
+      .filter(r => r && r.Fullname && r.Fullname.trim())
+      .map(r => ({
+        Participant_code: genCode(),
+        Fullname: r.Fullname.trim(),
+        Alt_name: r.Alt_name || null,
+        Phone: r.Phone || null,
+        Email: r.Email || null,
+        Avatar_url: r.Avatar_url || null,
+        Gender: r.Gender || null,
+        Role: r.Role || null,
+        Company: r.Company || null,
+        Position: r.Position || null,
+        Keyword: r.Keyword || null,
+        Note: r.Note || null
+      }));
+
+    if (cleanRows.length === 0) {
+      const err = new Error('Không có dòng hợp lệ (thiếu Họ tên)');
+      throw err;
+    }
+
+    const { data: insertedParticipants, error: pErr } = await supabase
+      .from('participant')
+      .insert(cleanRows)
+      .select('*');
+
+    if (pErr) throw pErr;
+
+    const tickets = insertedParticipants.map(p => ({
+      Ticket_id: `${eventId}-${p.Participant_code}`,
+      Event_id: eventId,
+      Participant_id: p.Participant_code,
+      Status_ticket: 'registered'
+    }));
+
+    const { data: insertedTickets, error: tErr } = await supabase
+      .from('event_ticket')
+      .insert(tickets)
+      .select('*');
+
+    if (tErr) {
+      // Lỡ tạo vé thất bại thì dọn lại participant vừa tạo, tránh mồ côi không có vé
+      await supabase.from('participant').delete().in('Participant_code', insertedParticipants.map(p => p.Participant_code));
+      throw tErr;
+    }
+
+    // Trả về đúng hình dạng getTicketList() để FE chèn thẳng vào danh sách, khỏi phải gọi lại API
+    return insertedTickets.map(t => {
+      const p = insertedParticipants.find(x => x.Participant_code === t.Participant_id) || {};
+      return {
+        ticket_record_id: t.id,
+        Ticket_id: t.Ticket_id,
+        Participant_id: t.Participant_id,
+        Status_ticket: t.Status_ticket,
+        Registered_at: t.Registered_at,
+        Checked_in_at: t.Checked_in_at,
+        participant_record_id: p.id || null,
+        Fullname: p.Fullname || null,
+        Alt_name: p.Alt_name || null,
+        Role: p.Role || null,
+        Avatar_url: p.Avatar_url || null,
+        Keyword: p.Keyword || null,
+        Company: p.Company || null,
+        Position: p.Position || null,
+        Phone: p.Phone || null,
+        Email: p.Email || null,
+        Note: p.Note || null
+      };
+    });
+  }
+
   async updateTicket(ticketId, statusTicket) {
     const checkedInAt = statusTicket === 'checked-in' ? new Date().toISOString() : null;
     const { error: updateErr } = await supabase
@@ -193,6 +272,23 @@ class EventCmsService {
   // NHÓM 3: MÀN HÌNH LED (Bảng led_display)
   // ==========================================
   async updateLedScreen(payloadBody) {
+    // Chào nhanh (không qua vé) chỉ gửi tên + event_id: tự lấy tên sự kiện, ảnh nền, nhạc hiệu từ bảng event
+    if (payloadBody.event_id && payloadBody.Title === undefined) {
+      const { data: ev } = await supabase
+        .from('event')
+        .select('Title, Event_background, Event_intro_audio')
+        .eq('Event_id', payloadBody.event_id)
+        .maybeSingle();
+      if (ev) {
+        payloadBody = {
+          ...payloadBody,
+          Title: ev.Title,
+          Event_background: ev.Event_background,
+          Event_intro_audio: ev.Event_intro_audio
+        };
+      }
+    }
+
     // 1. Chạy helper tạo giọng đọc mp3, truyền thêm thuộc tính giới tính
     const mp3Url = await ttsHelper.generateAndUploadTTS(
       payloadBody.Fullname,

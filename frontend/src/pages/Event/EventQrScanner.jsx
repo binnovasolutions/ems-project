@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom';
 import { Html5Qrcode } from 'html5-qrcode';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
+import { avatarFallback } from '../../utils/media';
 
 const AVAILABLE_GATES = [
   { id: 'gate1', label: 'Cổng 1' },
@@ -350,10 +351,10 @@ export default function EventQrScanner() {
 
             <div className="flex items-center gap-3">
               <img
-                src={guestInfo.Avatar_url || "https://ui-avatars.com/api/?name=G&background=ff0000&color=ffffff"}
+                src={guestInfo.Avatar_url || avatarFallback(guestInfo.Fullname, 'ff0000')}
                 alt="avatar"
                 className="w-14 h-14 rounded-full object-cover border border-gray-200 flex-shrink-0"
-                onError={(e) => { e.target.src = "https://ui-avatars.com/api/?name=G&background=ff0000&color=ffffff"; }}
+                onError={(e) => { e.target.src = avatarFallback(guestInfo.Fullname, 'ff0000'); }}
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-black text-gray-900 truncate">

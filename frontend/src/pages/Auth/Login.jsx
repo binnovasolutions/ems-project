@@ -25,6 +25,7 @@ const Login = () => {
           localStorage.setItem('binh_token', tokenToSave);
           if (fullnameToSave) localStorage.setItem('binh_fullname', fullnameToSave);
           if (roleToSave) localStorage.setItem('binh_role', roleToSave);
+          localStorage.setItem('binh_perms', JSON.stringify(result.data?.permissions || []));
 
           // Chuyển hướng
           window.location.href = '/'; 

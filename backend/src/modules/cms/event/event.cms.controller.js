@@ -63,6 +63,22 @@ class EventCmsController {
     }
   }
 
+  async importParticipants(req, res) {
+    try {
+      const { Event_id, participants } = req.body;
+      if (!Event_id) return res.status(400).json({ status: 'failed', message: 'Thiếu Event_id' });
+      if (!Array.isArray(participants) || participants.length === 0) {
+        return res.status(400).json({ status: 'failed', message: 'Danh sách người tham dự trống' });
+      }
+
+      const result = await eventCmsService.importParticipants(Event_id, participants);
+      return res.json({ status: 'success', error_code: null, message: `Đã thêm ${result.length} người tham dự`, data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi importParticipants:', error.message);
+      return res.status(500).json({ status: 'failed', message: error.message });
+    }
+  }
+
   async updateTicket(req, res) {
     try {
       const { Ticket_id, Status_ticket } = req.body;

@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { apiService } from '../services/api.service';
 import { ENDPOINTS } from '../constants/api';
+import { isVideoUrl } from '../utils/media';
 
 // Danh sách thư mục mặc định cố định hệ thống
 // 'event' đứng đầu vì mọi thứ mở Media Library từ trang Sự kiện (banner/background) mặc định vào đây.
@@ -245,10 +246,10 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
     
     setIsCheckingLink(true);
 
-    // Bỏ qua check Canvas nén nếu link đuôi là âm thanh
-    const isAudioLink = isAudioFile(externalLink);
-    
-    if (!isAudioLink) {
+    // Bỏ qua check Canvas nén nếu link đuôi là âm thanh hoặc video
+    const skipImageCheck = isAudioFile(externalLink) || isVideoUrl(externalLink);
+
+    if (!skipImageCheck) {
       const isValid = await checkImageValid(externalLink);
       if (!isValid) {
         setIsCheckingLink(false);
@@ -540,6 +541,10 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                         <i className="ph ph-music-notes text-2xl text-gray-400 mb-2"></i>
                         <audio controls src={previewUrl} className="w-full h-8">Trình duyệt không hỗ trợ audio.</audio>
                       </div>
+                    ) : isVideoUrl(previewUrl) ? (
+                      <div className="w-full aspect-video bg-black rounded-lg overflow-hidden border border-gray-200 mb-4 flex items-center justify-center">
+                        <video controls src={previewUrl} className="w-full h-full object-contain">Trình duyệt không hỗ trợ video.</video>
+                      </div>
                     ) : (
                       <div className="w-full aspect-video bg-gray-100 rounded-lg overflow-hidden border border-gray-200 mb-4 flex items-center justify-center relative">
                         <div className="absolute inset-0 bg-cover bg-center blur-xl opacity-50 scale-125" style={{ backgroundImage: `url(${previewUrl})` }}></div>
@@ -601,6 +606,13 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                           <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 bg-gray-50 group-hover:bg-gray-200 transition-colors">
                             <i className="ph ph-music-notes text-4xl mb-1 text-gray-400 group-hover:text-[#1e3a8a] transition-colors"></i>
                             <span className="text-[10px] uppercase font-bold tracking-wider">Audio File</span>
+                          </div>
+                        ) : isVideoUrl(item.File_url) ? (
+                          <div className="w-full h-full flex items-center justify-center bg-black relative">
+                            <video src={item.File_url} muted playsInline preload="metadata" className="w-full h-full object-contain" />
+                            <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded flex items-center gap-1">
+                              <i className="ph ph-video-camera"></i> Video
+                            </span>
                           </div>
                         ) : (
                           <>

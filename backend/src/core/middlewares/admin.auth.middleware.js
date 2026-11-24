@@ -4,8 +4,8 @@ const logger = require('../utils/logger');
 
 /**
  * Xác thực tài khoản quản trị.
- * Chỉ kiểm tra Token có tồn tại trong bảng admin, lấy Role từ DB gắn vào req.admin.
- * Việc chặn theo role (admin / staff) do lớp route / frontend quyết định.
+ * Kiểm tra Token trong bảng admin, gắn { id, Fullname, Role, Permissions } vào req.admin.
+ * Việc chặn theo quyền do requirePerm() ở lớp route quyết định.
  */
 const adminAuthMiddleware = async (req, res, next) => {
   try {
@@ -19,7 +19,7 @@ const adminAuthMiddleware = async (req, res, next) => {
 
     const { data, error } = await supabase
       .from('admin')
-      .select('id, Fullname, Role')
+      .select('id, Fullname, Role, role_info:role!admin_Role_fkey(Permissions)')
       .eq('Token', token)
       .limit(1)
       .maybeSingle();
@@ -29,7 +29,10 @@ const adminAuthMiddleware = async (req, res, next) => {
       return res.status(401).json({ status: 'failed', error_code: 'TOKEN_FAILED', message: 'Token hết hạn' });
     }
 
-    req.admin = data;
+    // Quyền lấy từ bảng role (cột Permissions). '*' = toàn quyền.
+    const { role_info, ...admin } = data;
+    admin.Permissions = role_info?.Permissions || [];
+    req.admin = admin;
     next();
   } catch (error) {
     logger.error('❌ [ADMIN AUTH] Lỗi Middleware:', error.message);
@@ -38,17 +41,19 @@ const adminAuthMiddleware = async (req, res, next) => {
 };
 
 /**
- * Chặn các thao tác ghi/sửa: chỉ role 'admin' được đi tiếp, 'staff' bị từ chối.
+ * Chặn theo quyền: truyền 1 hoặc nhiều tên quyền, có ÍT NHẤT 1 quyền (hoặc '*') là được đi tiếp.
+ * Ví dụ: requirePerm('event.edit') hoặc requirePerm('event.edit', 'media.manage').
  */
-const requireAdmin = (req, res, next) => {
-  if (req.admin && req.admin.Role === 'admin') return next();
-  logger.error(`❌ [ADMIN AUTH] BỊ CHẶN: Tài khoản [${req.admin?.Role}] cố gọi API ghi/sửa: ${req.originalUrl}`);
+const requirePerm = (...perms) => (req, res, next) => {
+  const have = req.admin?.Permissions || [];
+  if (have.includes('*') || perms.some(p => have.includes(p))) return next();
+  logger.error(`❌ [ADMIN AUTH] BỊ CHẶN: Tài khoản [${req.admin?.Role}] thiếu quyền [${perms.join('|')}]: ${req.originalUrl}`);
   return res.status(403).json({
-    status: 'error',
-    error_code: 'FORBIDDEN_STAFF',
-    message: 'Tài khoản của bạn chỉ có quyền check-in, không thể thực hiện thao tác này.'
+    status: 'failed',
+    error_code: 'FORBIDDEN',
+    message: 'Tài khoản của bạn không có quyền thực hiện thao tác này.'
   });
 };
 
 module.exports = adminAuthMiddleware;
-module.exports.requireAdmin = requireAdmin;
+module.exports.requirePerm = requirePerm;

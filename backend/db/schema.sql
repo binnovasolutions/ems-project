@@ -100,8 +100,8 @@ create table event_ticket (
 create index idx_ticket_event on event_ticket("Event_id");
 
 -- 4. MÀN HÌNH LED (1 dòng duy nhất, cập nhật realtime)
--- Đọc qua anon key ở frontend (EventLedScreen.jsx) nên KHÔNG bật RLS trên bảng này
--- (giữ đúng hành vi hệ thống cũ) — payload chỉ chứa tên/chức vụ/công ty hiển thị công khai trên màn LED.
+-- Đọc qua anon key ở frontend (EventLedScreen.jsx) — payload chỉ chứa tên/chức vụ/công ty
+-- hiển thị công khai trên màn LED, không có gì nhạy cảm.
 create table led_display (
   id        smallint primary key,
   "Payload" jsonb default '{}'::jsonb
@@ -111,6 +111,16 @@ insert into led_display (id, "Payload") values (1, '{}'::jsonb);
 -- BẮT BUỘC: bật Realtime cho bảng này (Database > Replication trong Supabase Dashboard,
 -- hoặc chạy lệnh dưới nếu publication supabase_realtime đã tồn tại):
 alter publication supabase_realtime add table led_display;
+
+-- BẮT BUỘC: Supabase Realtime hiện xác thực quyền đọc qua RLS ngay cả với role anon —
+-- tắt RLS KHÔNG làm postgres_changes phát tới client bằng anon key (đã tự kiểm chứng bằng
+-- test-realtime.js: publication bật nhưng RLS tắt thì client anon không nhận được event nào).
+-- Phải bật RLS + thêm policy đọc công khai thì Realtime mới phát tới đúng đối tượng:
+alter table led_display enable row level security;
+create policy "Allow public read access"
+  on led_display
+  for select
+  using (true);
 
 -- 5. THƯ VIỆN MEDIA (ảnh banner/background, nhạc hiệu upload lên R2)
 create table media (

@@ -1,23 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
+import { can } from '../utils/permissions';
 
-// CẤU HÌNH MENU CÓ PHÂN QUYỀN (RBAC) — 2 cấp: admin > staff
+// CẤU HÌNH MENU THEO QUYỀN (perm = tên quyền trong bảng role; có 1 trong các quyền là thấy)
 const MENU_CONFIG = [
   {
     type: 'group', title: 'Sự kiện', key: 'event', icon: 'ph-calendar-star',
-    roles: ['admin', 'staff'],
+    perm: ['event.view'],
     children: [
-      { title: 'Danh sách sự kiện', path: '/event', roles: ['admin', 'staff'] },
-      { title: 'Thêm sự kiện', path: '/event/add', roles: ['admin'] }
+      { title: 'Danh sách sự kiện', path: '/event', perm: ['event.view'] },
+      { title: 'Thêm sự kiện', path: '/event/add', perm: ['event.edit'] }
     ]
   },
 
   {
     type: 'group', title: 'Quản trị', key: 'adminGroup', icon: 'ph-gear',
-    roles: ['admin'],
+    perm: ['media.manage'],
     children: [
-      { title: 'Thư viện Media', path: '/admin/media', roles: ['admin'] }
+      { title: 'Thư viện Media', path: '/admin/media', perm: ['media.manage'] }
     ]
   }
 ];
@@ -74,18 +75,19 @@ const AdminLayout = () => {
       localStorage.removeItem('binh_token');
       localStorage.removeItem('binh_fullname');
       localStorage.removeItem('binh_role');
+      localStorage.removeItem('binh_perms');
       window.location.href = '/login';
     }
   };
 
   const visibleMenuItems = MENU_CONFIG.reduce((acc, item) => {
-    if (!item.roles || !item.roles.includes(userInfo.role)) return acc;
+    if (item.perm && !can(...item.perm)) return acc;
 
     if (item.type === 'link') {
       acc.push(item);
     } else if (item.type === 'group') {
       const visibleChildren = item.children.filter(child =>
-        !child.roles || child.roles.includes(userInfo.role)
+        !child.perm || can(...child.perm)
       );
 
       if (visibleChildren.length > 0) {

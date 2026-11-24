@@ -37,8 +37,16 @@ class AuthCmsService {
 
       logger.info(`✅ [ADMIN AUTH SERVICE] Đồng bộ Session thành công cho tài khoản: [${user.Fullname}]`);
 
+      // 4. Lấy danh sách quyền của vai trò (bảng role) để frontend ẩn/hiện chức năng
+      const { data: roleRow } = await supabase
+        .from('role')
+        .select('Permissions')
+        .eq('Role_id', user.Role)
+        .maybeSingle();
+
       return {
         token,
+        permissions: roleRow?.Permissions || [],
         fullname: user.Fullname,
         role: user.Role || null
       };

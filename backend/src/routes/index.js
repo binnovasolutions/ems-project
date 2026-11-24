@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 
 const adminAuthMiddleware = require('../core/middlewares/admin.auth.middleware');
-const { requireAdmin } = require('../core/middlewares/admin.auth.middleware');
+const { requirePerm } = require('../core/middlewares/admin.auth.middleware');
 
 const authController = require('../modules/cms/auth/auth.cms.controller');
 const uploadController = require('../modules/cms/upload/upload.cms.controller');
@@ -20,23 +20,24 @@ router.post('/auth/login', authController.login);
 // ==========================================
 router.use(adminAuthMiddleware);
 
-// --- TIỆN ÍCH UPLOAD & MEDIA (chỉ admin) ---
-router.post('/img/url-upload', requireAdmin, uploadController.getUrlUpload);
-router.get('/media/get', requireAdmin, mediaController.getMediaList);
-router.post('/media/action', requireAdmin, mediaController.mediaAction);
+// --- TIỆN ÍCH UPLOAD & MEDIA (cần quyền event.edit hoặc media.manage) ---
+router.post('/img/url-upload', requirePerm('event.edit', 'media.manage'), uploadController.getUrlUpload);
+router.get('/media/get', requirePerm('event.edit', 'media.manage'), mediaController.getMediaList);
+router.post('/media/action', requirePerm('event.edit', 'media.manage'), mediaController.mediaAction);
 
 // --- SỰ KIỆN ---
 // 1. Quản lý sự kiện (tạo/sửa: chỉ admin)
-router.get('/event/get-list', eventController.getList);
-router.get('/event/get-detail', eventController.getDetail);
-router.post('/event/create', requireAdmin, eventController.create);
-router.post('/event/update', requireAdmin, eventController.update);
+router.get('/event/get-list', requirePerm('event.view'), eventController.getList);
+router.get('/event/get-detail', requirePerm('event.view'), eventController.getDetail);
+router.post('/event/create', requirePerm('event.edit'), eventController.create);
+router.post('/event/update', requirePerm('event.edit'), eventController.update);
 
 // 2. Đăng ký / Quét QR / Check-in (admin + staff)
-router.get('/event/get-ticket', eventController.getTicketList);
-router.post('/event/update-ticket', eventController.updateTicket);
+router.get('/event/get-ticket', requirePerm('ticket.view'), eventController.getTicketList);
+router.post('/event/update-ticket', requirePerm('ticket.checkin'), eventController.updateTicket);
+router.post('/event/import-participants', requirePerm('ticket.add'), eventController.importParticipants);
 
 // 3. Tín hiệu màn hình LED (admin + staff)
-router.post('/event/update-led-screen', eventController.updateLedScreen);
+router.post('/event/update-led-screen', requirePerm('led.use'), eventController.updateLedScreen);
 
 module.exports = router;

@@ -49,6 +49,7 @@ export const apiService = {
         localStorage.removeItem('binh_token');
         localStorage.removeItem('binh_fullname');
         localStorage.removeItem('binh_role');
+        localStorage.removeItem('binh_perms');
         
         // Phát tín hiệu cho App.jsx mở Popup thay vì đá văng ngay lập tức
         window.dispatchEvent(new Event('session_expired'));

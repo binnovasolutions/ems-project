@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { supabase } from '../../services/supabaseClient'; 
+import { supabase } from '../../services/supabaseClient';
+import { isVideoUrl, avatarFallback } from '../../utils/media';
 
 // Hằng số mặc định cho thời gian hiển thị (giây)
 const DEFAULT_DISPLAY_DURATION_SECONDS = 10;
-const DEFAULT_AVATAR = import.meta.env.VITE_DEFAULT_AVATAR_URL || "https://ui-avatars.com/api/?name=?&background=990000&color=ffffff";
 
 export default function EventLedScreen() {
   const { id, gate } = useParams(); 
@@ -160,17 +160,35 @@ export default function EventLedScreen() {
   return (
     <div className="fixed inset-0 w-screen h-screen bg-[#0a0a0a] overflow-hidden flex flex-col items-center justify-center font-sans select-none">
       
-      {/* 1. LỚP LÓT MỜ (BLUR BACKGROUND): Phóng to lấp đầy màn hình và làm mờ */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[30px] opacity-80 scale-110 transition-all duration-1000"
-        style={{ backgroundImage: `url('${eventInfo.background}')` }}
-      ></div>
+      {isVideoUrl(eventInfo.background) ? (
+        /* NỀN VIDEO: tự phát, tắt tiếng (bắt buộc để autoplay), lặp vô hạn.
+           key theo URL để remount khi realtime đổi nền giữa chừng. */
+        <video
+          key={eventInfo.background}
+          src={eventInfo.background}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          className="absolute inset-0 w-full h-full object-cover blur-[7px] scale-110 transition-all duration-1000 z-0"
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+        />
+      ) : (
+        <>
+          {/* 1. LỚP LÓT MỜ (BLUR BACKGROUND): Phóng to lấp đầy màn hình và làm mờ */}
+          <div
+            className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-[30px] opacity-80 scale-110 transition-all duration-1000"
+            style={{ backgroundImage: `url('${eventInfo.background}')` }}
+          ></div>
 
-      {/* 2. LỚP ẢNH GỐC (CONTAIN BACKGROUND): Hiển thị trọn vẹn 100% ảnh */}
-      <div 
-        className="absolute inset-0 bg-contain bg-center bg-no-repeat blur-[7px] transition-all duration-1000 z-0"
-        style={{ backgroundImage: `url('${eventInfo.background}')` }}
-      ></div>
+          {/* 2. LỚP ẢNH GỐC (CONTAIN BACKGROUND): Hiển thị trọn vẹn 100% ảnh */}
+          <div
+            className="absolute inset-0 bg-contain bg-center bg-no-repeat blur-[7px] transition-all duration-1000 z-0"
+            style={{ backgroundImage: `url('${eventInfo.background}')` }}
+          ></div>
+        </>
+      )}
 
       {/* 3. LỚP MẶT NẠ ĐEN & GRADIENT: Làm dịu nền để nổi bật chữ và Avatar lên */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] z-0"></div>
@@ -193,13 +211,13 @@ export default function EventLedScreen() {
           {/* Avatar đại biểu */}
           <div className="mb-6 md:mb-8 lg:mb-10 relative flex-shrink-0 p-[3px] rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-amber-600 shadow-[0_0_30px_5px_rgba(234,179,8,0.4)]">
             <div className="absolute inset-[-6px] border-[2px] border-yellow-500/30 rounded-full animate-pulse"></div>
-            <img 
-              src={currentGuest.avatar || DEFAULT_AVATAR} 
-              alt="avatar" 
+            <img
+              src={currentGuest.avatar || avatarFallback(currentGuest.name, '990000')}
+              alt="avatar"
               className="w-48 h-48 md:w-64 md:h-64 lg:w-[30vh] lg:h-[30vh] rounded-full object-cover border-[3px] md:border-[4px] border-white/90 relative z-10 bg-white"
-              onError={(e) => { 
-                e.target.onerror = null; 
-                e.target.src = DEFAULT_AVATAR; 
+              onError={(e) => {
+                e.target.onerror = null;
+                e.target.src = avatarFallback(currentGuest.name, '990000');
               }}
             />
           </div>

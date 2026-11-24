@@ -3,8 +3,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
-
-const DEFAULT_AVATAR_SVG = "https://ui-avatars.com/api/?name=G&background=ff0000&color=ffffff";
+import { avatarFallback } from '../../utils/media';
+import { can } from '../../utils/permissions';
 
 const AVAILABLE_GATES = [
   { id: 'gate1', label: 'Cổng 1' },
@@ -13,6 +13,9 @@ const AVAILABLE_GATES = [
   { id: 'gate4', label: 'Cổng 4' },
   { id: 'gate5', label: 'Cổng 5' },
 ];
+
+let addRowIdCounter = 0;
+const nextAddRowId = () => `row-${Date.now()}-${++addRowIdCounter}`;
 
 export default function EventRegistrations() {
   const { id } = useParams();
@@ -51,6 +54,31 @@ export default function EventRegistrations() {
   const [countdown, setCountdown] = useState(30);
 
   const [toast, setToast] = useState({ msg: '', type: 'default' });
+
+  // STATE QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần)
+  const emptyAddRow = () => ({
+    _id: nextAddRowId(),
+    Fullname: '', Alt_name: '', Role: '',
+    Position: '', Company: '', Gender: '',
+    Email: '', Phone: '', Note: '', Keyword: [], Avatar_url: ''
+  });
+  // Dòng coi là "trống hoàn toàn" (chưa ai đụng vào) thì bỏ qua, không báo lỗi thiếu Họ tên
+  // (kwDraft: phần Từ khóa đang gõ dở, chưa bấm dấu phẩy/Enter để chốt thành tag)
+  const isAddRowBlank = (row, kwDraft = '') =>
+    !row.Fullname.trim() && !row.Alt_name.trim() && !row.Role.trim() &&
+    !row.Position.trim() && !row.Company.trim() && !row.Gender &&
+    !row.Email.trim() && !row.Phone.trim() && !row.Note.trim() &&
+    row.Keyword.length === 0 && !kwDraft.trim() && !row.Avatar_url.trim();
+
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addRows, setAddRows] = useState([emptyAddRow()]);
+  const [expandedAddRows, setExpandedAddRows] = useState({});
+  const [keywordDraft, setKeywordDraft] = useState({}); // { [rowId]: "đang gõ dở..." }
+  const [isAdding, setIsAdding] = useState(false);
+
+  const invalidAddRows = addRows.filter(r => !isAddRowBlank(r, keywordDraft[r._id]) && !r.Fullname.trim());
+  const validAddCount = addRows.filter(r => r.Fullname.trim()).length;
+  const canSubmitAdd = validAddCount > 0 && invalidAddRows.length === 0;
 
   const showToast = (msg, type = 'default') => {
     setToast({ msg, type });
@@ -210,6 +238,128 @@ export default function EventRegistrations() {
     }
   };
 
+  // --- QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG ---
+  const openAddModal = () => {
+    setAddRows([emptyAddRow()]);
+    setExpandedAddRows({});
+    setKeywordDraft({});
+    setIsAddModalOpen(true);
+  };
+
+  const closeAddModal = () => {
+    if (isAdding) return;
+    setIsAddModalOpen(false);
+  };
+
+  const updateAddRow = (rowId, field, value) => {
+    setAddRows(prev => prev.map(row => row._id === rowId ? { ...row, [field]: value } : row));
+  };
+
+  const addEmptyRow = () => {
+    setAddRows(prev => [...prev, emptyAddRow()]);
+  };
+
+  const removeAddRow = (rowId) => {
+    setAddRows(prev => prev.length === 1 ? prev : prev.filter(row => row._id !== rowId));
+    setExpandedAddRows(prev => {
+      const next = { ...prev };
+      delete next[rowId];
+      return next;
+    });
+    setKeywordDraft(prev => {
+      const next = { ...prev };
+      delete next[rowId];
+      return next;
+    });
+  };
+
+  const toggleExpandAddRow = (rowId) => {
+    setExpandedAddRows(prev => ({ ...prev, [rowId]: !prev[rowId] }));
+  };
+
+  // --- QUẢN LÝ Ô TỪ KHÓA DẠNG TAG: gõ xong bấm dấu phẩy/Enter thì tự chốt thành tag ---
+  const commitKeywordTag = (rowId, rawValue) => {
+    const tag = rawValue.trim();
+    if (!tag) return;
+    setAddRows(prev => prev.map(r => r._id === rowId
+      ? { ...r, Keyword: r.Keyword.includes(tag) ? r.Keyword : [...r.Keyword, tag] }
+      : r));
+  };
+
+  const handleKeywordKeyDown = (e, rowId) => {
+    if (e.key === ',' || e.key === 'Enter') {
+      e.preventDefault();
+      commitKeywordTag(rowId, keywordDraft[rowId] || '');
+      setKeywordDraft(prev => ({ ...prev, [rowId]: '' }));
+    } else if (e.key === 'Backspace' && !(keywordDraft[rowId] || '')) {
+      // Bấm Backspace khi ô gõ đang trống thì xóa tag cuối cùng, đỡ phải bấm nút x
+      setAddRows(prev => prev.map(r => r._id === rowId ? { ...r, Keyword: r.Keyword.slice(0, -1) } : r));
+    }
+  };
+
+  const handleKeywordChange = (rowId, value) => {
+    // Hỗ trợ dán sẵn nhiều từ khóa cách nhau bởi dấu phẩy (paste từ nơi khác)
+    if (value.includes(',')) {
+      const parts = value.split(',');
+      const lastPart = parts.pop();
+      parts.forEach(p => commitKeywordTag(rowId, p));
+      setKeywordDraft(prev => ({ ...prev, [rowId]: lastPart }));
+    } else {
+      setKeywordDraft(prev => ({ ...prev, [rowId]: value }));
+    }
+  };
+
+  const removeKeywordTag = (rowId, tag) => {
+    setAddRows(prev => prev.map(r => r._id === rowId ? { ...r, Keyword: r.Keyword.filter(k => k !== tag) } : r));
+  };
+
+  const submitAddParticipants = async () => {
+    if (invalidAddRows.length > 0) {
+      showToast(`Còn ${invalidAddRows.length} dòng thiếu Họ tên — điền đủ hoặc xóa dòng đó trước khi lưu!`, "error");
+      return;
+    }
+
+    // Gộp nốt phần Từ khóa đang gõ dở (chưa bấm dấu phẩy/Enter) thành tag cuối trước khi gửi
+    const rowsWithPendingDraft = addRows.map(r => {
+      const draft = (keywordDraft[r._id] || '').trim();
+      return draft ? { ...r, Keyword: [...r.Keyword, draft] } : r;
+    });
+
+    const validRows = rowsWithPendingDraft
+      .map(({ _id, Keyword, ...r }) => ({
+        ...r,
+        Fullname: r.Fullname.trim(),
+        Keyword: Keyword.length > 0 ? Keyword : null
+      }))
+      .filter(r => r.Fullname);
+
+    if (validRows.length === 0) {
+      showToast("Vui lòng nhập ít nhất Họ tên cho 1 người!", "error");
+      return;
+    }
+
+    setIsAdding(true);
+    try {
+      const res = await apiService.post(ENDPOINTS.IMPORT_PARTICIPANTS, {
+        Event_id: eventId,
+        participants: validRows
+      });
+
+      if (res?.success) {
+        const added = res.data || [];
+        setRegistrations(prev => [...added, ...prev]);
+        showToast(`Đã thêm ${added.length} người tham dự, tạo vé thành công!`, "success");
+        setIsAddModalOpen(false);
+      } else {
+        showToast(res?.error || "Thêm người tham dự thất bại", "error");
+      }
+    } catch (err) {
+      showToast("Lỗi kết nối máy chủ", "error");
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
   const toggleRowExpansion = (id) => {
     setExpandedRows(prev => ({
       ...prev,
@@ -296,7 +446,7 @@ export default function EventRegistrations() {
   );
 
   return (
-    <div className="font-sans max-w-[1200px] mx-auto flex flex-col gap-4 animate-fade-in pb-10">
+    <div className="font-sans max-w-[1200px] mx-auto h-full flex flex-col gap-4 animate-fade-in">
       
       {/* KHỐI POP-UP XÁC NHẬN HOẶC CHÀO MỪNG LED */}
       {confirmModal.isOpen && (
@@ -359,10 +509,10 @@ export default function EventRegistrations() {
                 {confirmModal.guestInfo && (
                   <div className="bg-gray-50 border border-gray-100 rounded-xl p-3 flex items-center gap-3 mb-6 text-left">
                     <img
-                      src={confirmModal.guestInfo.Avatar_url || DEFAULT_AVATAR_SVG}
+                      src={confirmModal.guestInfo.Avatar_url || avatarFallback(confirmModal.guestInfo.Fullname, 'ff0000')}
                       alt="avatar"
                       className="w-12 h-12 rounded-full object-cover border border-gray-200 flex-shrink-0"
-                      onError={(e) => { e.target.src = DEFAULT_AVATAR_SVG; }}
+                      onError={(e) => { e.target.src = avatarFallback(confirmModal.guestInfo.Fullname, 'ff0000'); }}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-gray-900 truncate">
@@ -417,12 +567,202 @@ export default function EventRegistrations() {
         </div>
       )}
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col gap-4">
-        
-        <div className="pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+      {/* MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần, tạo vé 'registered' ngay) */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in px-4">
+          <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-[1400px] h-[85vh] flex flex-col">
+
+            <div className="shrink-0 px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <i className="ph ph-user-plus text-green-600"></i> Thêm người tham dự (nhập tay)
+              </h3>
+              <button type="button" onClick={closeAddModal} disabled={isAdding} className="text-gray-400 hover:text-red-600 transition text-xl leading-none disabled:opacity-40">
+                &times;
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-3">
+              <p className="text-xs text-gray-500 -mt-1 mb-1">
+                Chỉ <b>Họ tên</b> là bắt buộc. Mỗi dòng sẽ tạo 1 hồ sơ tham dự và 1 vé "Chưa check-in" cho sự kiện này ngay khi lưu.
+              </p>
+
+              {addRows.map((row) => {
+                const isExpanded = !!expandedAddRows[row._id];
+                return (
+                <div key={row._id} className="border border-gray-200 rounded-lg p-3 bg-gray-50/50 relative flex flex-col gap-2.5">
+                  {addRows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeAddRow(row._id)}
+                      disabled={isAdding}
+                      title="Xóa dòng này"
+                      className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-40"
+                    >
+                      <i className="ph ph-x text-sm"></i>
+                    </button>
+                  )}
+
+                  {/* DÒNG 1: Họ tên / Tên gọi khác / Chức danh / Chức vụ / Đơn vị / Giới tính — 1 hàng duy nhất, Đơn vị rộng hơn, Giới tính hẹp lại */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1.2fr_1fr_1fr_1fr_1.6fr_0.8fr] gap-2.5 pr-6">
+                    <div className="relative">
+                      <input
+                        type="text" placeholder="Họ tên" value={row.Fullname} disabled={isAdding}
+                        onChange={e => updateAddRow(row._id, 'Fullname', e.target.value)}
+                        className={`w-full pl-2.5 pr-5 py-1.5 border rounded text-sm focus:outline-none bg-white ${
+                          !isAddRowBlank(row, keywordDraft[row._id]) && !row.Fullname.trim()
+                            ? 'border-red-400 focus:border-red-500 ring-1 ring-red-100'
+                            : 'border-gray-300 focus:border-[#1e3a8a]'
+                        }`}
+                      />
+                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">*</span>
+                    </div>
+                    <input
+                      type="text" placeholder="Tên gọi khác" value={row.Alt_name} disabled={isAdding}
+                      onChange={e => updateAddRow(row._id, 'Alt_name', e.target.value)}
+                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                    />
+                    <input
+                      type="text" placeholder="Chức danh" value={row.Role} disabled={isAdding}
+                      onChange={e => updateAddRow(row._id, 'Role', e.target.value)}
+                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                    />
+                    <input
+                      type="text" placeholder="Chức vụ" value={row.Position} disabled={isAdding}
+                      onChange={e => updateAddRow(row._id, 'Position', e.target.value)}
+                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                    />
+                    <input
+                      type="text" placeholder="Đơn vị / Công ty" value={row.Company} disabled={isAdding}
+                      onChange={e => updateAddRow(row._id, 'Company', e.target.value)}
+                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                    />
+                    <select
+                      value={row.Gender} disabled={isAdding}
+                      onChange={e => updateAddRow(row._id, 'Gender', e.target.value)}
+                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white text-gray-700"
+                    >
+                      <option value="">Giới tính...</option>
+                      <option value="male">Nam</option>
+                      <option value="female">Nữ</option>
+                    </select>
+                  </div>
+
+                  {/* NÚT MỞ RỘNG THÔNG TIN THÊM */}
+                  <button
+                    type="button"
+                    onClick={() => toggleExpandAddRow(row._id)}
+                    className="self-start text-[11px] font-semibold text-gray-500 hover:text-[#1e3a8a] flex items-center gap-1 transition-colors"
+                  >
+                    <i className={`ph ${isExpanded ? 'ph-check-square' : 'ph-square'} text-sm`}></i>
+                    Thông tin thêm (Email, SĐT, Ghi chú, Từ khóa, Ảnh đại diện)
+                  </button>
+
+                  {/* DÒNG 3 (ẨN MẶC ĐỊNH): Email / SĐT / Ghi chú / Từ khóa + Avatar URL */}
+                  {isExpanded && (
+                    <div className="flex flex-col gap-2.5 pt-2.5 border-t border-gray-200 animate-fade-in">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pr-6">
+                        <input
+                          type="text" placeholder="Email" value={row.Email} disabled={isAdding}
+                          onChange={e => updateAddRow(row._id, 'Email', e.target.value)}
+                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                        />
+                        <input
+                          type="text" placeholder="Số điện thoại" value={row.Phone} disabled={isAdding}
+                          onChange={e => updateAddRow(row._id, 'Phone', e.target.value)}
+                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                        />
+                        <input
+                          type="text" placeholder="Ghi chú" value={row.Note} disabled={isAdding}
+                          onChange={e => updateAddRow(row._id, 'Note', e.target.value)}
+                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
+                        />
+                        <div className="flex flex-wrap items-center gap-1 px-2 py-1 border border-gray-300 rounded text-sm bg-white focus-within:border-[#1e3a8a] min-h-[34px]">
+                          {row.Keyword.map(tag => (
+                            <span key={tag} className="inline-flex items-center gap-1 bg-blue-50 text-[#1e3a8a] text-[11px] font-semibold pl-1.5 pr-1 py-0.5 rounded">
+                              {tag}
+                              <button
+                                type="button"
+                                onClick={() => removeKeywordTag(row._id, tag)}
+                                disabled={isAdding}
+                                className="hover:text-red-600 disabled:opacity-40"
+                              >
+                                <i className="ph ph-x text-[10px]"></i>
+                              </button>
+                            </span>
+                          ))}
+                          <input
+                            type="text"
+                            value={keywordDraft[row._id] || ''}
+                            disabled={isAdding}
+                            placeholder={row.Keyword.length === 0 ? "Từ khóa, gõ xong bấm dấu phẩy..." : ""}
+                            onChange={e => handleKeywordChange(row._id, e.target.value)}
+                            onKeyDown={e => handleKeywordKeyDown(e, row._id)}
+                            className="flex-1 min-w-[70px] outline-none text-sm bg-transparent"
+                          />
+                        </div>
+                      </div>
+                      <input
+                        type="text" placeholder="Link ảnh đại diện (dán URL — muốn tải ảnh lên thì dùng Thư viện Media)" value={row.Avatar_url} disabled={isAdding}
+                        onChange={e => updateAddRow(row._id, 'Avatar_url', e.target.value)}
+                        className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white mr-6"
+                      />
+                    </div>
+                  )}
+                </div>
+              );})}
+
+              <button
+                type="button"
+                onClick={addEmptyRow}
+                disabled={isAdding}
+                className="self-start text-xs font-semibold text-[#1e3a8a] hover:text-[#172554] flex items-center gap-1.5 px-2 py-1.5 disabled:opacity-40"
+              >
+                <i className="ph ph-plus-circle text-base"></i> Thêm dòng
+              </button>
+            </div>
+
+            <div className="shrink-0 px-5 py-4 border-t border-gray-200 flex items-center justify-between gap-3">
+              {invalidAddRows.length > 0 ? (
+                <p className="text-xs font-semibold text-red-600 flex items-center gap-1.5">
+                  <i className="ph ph-warning-circle text-sm"></i>
+                  Còn {invalidAddRows.length} dòng thiếu Họ tên
+                </p>
+              ) : <span />}
+
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={closeAddModal}
+                  disabled={isAdding}
+                  className="py-2.5 px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-50 text-sm cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={submitAddParticipants}
+                  disabled={isAdding || !canSubmitAdd}
+                  className="py-2.5 px-6 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-sm cursor-pointer"
+                >
+                {isAdding ? (
+                  <><i className="ph ph-spinner animate-spin text-base"></i> Đang lưu...</>
+                ) : (
+                  <><i className="ph ph-floppy-disk text-base"></i> Lưu tất cả ({validAddCount})</>
+                )}
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col gap-4 flex-1 min-h-0">
+
+        <div className="shrink-0 pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex flex-col">
             <h2 className="text-lg font-bold text-[#1e3a8a] flex items-center gap-2">
-              <i className="ph ph-address-book"></i> Quản lý danh sách đăng ký
+              <i className="ph ph-address-book"></i> Danh sách đăng ký
             </h2>
           </div>
 
@@ -456,21 +796,45 @@ export default function EventRegistrations() {
           </div>
 
           <div className="shrink-0 w-full lg:w-auto flex items-center gap-2">
-            <Link 
-                to={`/event/scanner/${eventId}`} 
-                className="w-full lg:w-auto bg-gray-800 text-white hover:bg-black transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+            {can('ticket.add') && (
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="w-full lg:w-auto bg-green-600 text-white hover:bg-green-700 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
               >
-                <i className="ph ph-qr-code text-base"></i> Quét mã QR
-            </Link>
+                <i className="ph ph-user-plus text-base"></i> Thêm
+              </button>
+            )}
+
+            {can('ticket.checkin') && (
+              <Link
+                  to={`/event/scanner/${eventId}`}
+                  className="w-full lg:w-auto bg-gray-800 text-white hover:bg-black transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                >
+                  <i className="ph ph-qr-code text-base"></i> Check-in QR
+              </Link>
+            )}
             
-            <Link 
-              to={selectedGate ? `/event/led-screen/${eventId}/${selectedGate}` : `/event/led-screen/${eventId}`} 
-              target="_blank"
-              className="w-full lg:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
-              title="Mở màn hình LED ở tab mới"
-            >
-              <i className="ph ph-monitor-play text-base"></i> Màn hình LED
-            </Link>
+            {can('led.use') && (
+              <Link
+                to={`/event/quick-welcome/${eventId}`}
+                className="w-full lg:w-auto bg-amber-500 text-white hover:bg-amber-600 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap"
+                title="Chào mừng nhanh khách không đăng ký (không lưu danh sách)"
+              >
+                <i className="ph ph-hand-waving text-base"></i> Chào nhanh
+              </Link>
+            )}
+
+            {can('led.use') && (
+              <Link 
+                to={selectedGate ? `/event/led-screen/${eventId}/${selectedGate}` : `/event/led-screen/${eventId}`} 
+                target="_blank"
+                className="w-full lg:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                title="Mở màn hình LED ở tab mới"
+              >
+                <i className="ph ph-monitor-play text-base"></i> Màn hình LED
+              </Link>
+            )}
 
             <Link 
               to="/event" 
@@ -481,7 +845,7 @@ export default function EventRegistrations() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg flex items-center gap-3">
             <div className="w-8 h-8 rounded bg-blue-50 flex items-center justify-center border border-blue-100 text-[#1e3a8a]">
               <i className="ph ph-ticket text-lg font-bold"></i>
@@ -513,7 +877,7 @@ export default function EventRegistrations() {
           </div>
         </div>
 
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+        <div className="shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
           <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
             
             <div className="relative w-full sm:w-[280px]">
@@ -602,11 +966,12 @@ export default function EventRegistrations() {
           </div>
         </div>
 
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
-              <thead>
-                <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
                   <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
                   <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
@@ -634,8 +999,8 @@ export default function EventRegistrations() {
         ) : (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
-              <thead>
-                <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
                   <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
                   <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
@@ -665,10 +1030,10 @@ export default function EventRegistrations() {
                           <td className="py-2 px-4">
                             <div className="flex items-center gap-3">
                               <img
-                                src={item.Avatar_url || DEFAULT_AVATAR_SVG}
+                                src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
                                 alt="avatar"
                                 className="w-8 h-8 object-cover rounded-full border border-gray-200 shadow-sm shrink-0"
-                                onError={(e) => { e.target.src = DEFAULT_AVATAR_SVG; }}
+                                onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
                               />
                               <div className="flex-1 truncate">
                                 <div className="flex items-center gap-2">
@@ -733,7 +1098,8 @@ export default function EventRegistrations() {
                                 <button
                                   type="button"
                                   onClick={() => handleToggleClick(item.Ticket_id, item.Status_ticket)}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                  disabled={!can('ticket.checkin')}
+                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                                     isTicketCheckedIn ? 'bg-green-500' : 'bg-gray-200'
                                   }`}
                                   title={isTicketCheckedIn ? "Gạt để hủy check-in" : "Gạt để check-in"}
@@ -791,9 +1157,10 @@ export default function EventRegistrations() {
             </table>
           </div>
         )}
+        </div>
 
         {/* KHU VỰC THÔNG TIN LỌC VÀ ĐẾM NGƯỢC */}
-        <div className="flex flex-col md:flex-row justify-between items-end gap-2 mt-1">
+        <div className="shrink-0 flex flex-col md:flex-row justify-between items-end gap-2 mt-1">
           {!loading && registrations.length > 0 && (searchTerm || currentTab !== 'all') ? (
             <div className="text-xs text-gray-600 bg-blue-50/50 py-2 px-3 rounded border border-blue-100 flex items-center gap-1.5 animate-fade-in w-full md:w-auto">
               <i className="ph ph-info text-blue-500 text-base"></i>
