@@ -140,6 +140,9 @@ class EventCmsService {
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
+        Consent_at: t.Consent_at || null,
+        Invite_status: t.Invite_status || 'todo',
+        Invite_sent_at: t.Invite_sent_at || null,
 
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
@@ -228,6 +231,9 @@ class EventCmsService {
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
+        Consent_at: t.Consent_at || null,
+        Invite_status: t.Invite_status || 'todo',
+        Invite_sent_at: t.Invite_sent_at || null,
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
         Alt_name: p.Alt_name || null,
@@ -277,6 +283,12 @@ class EventCmsService {
     if (body.Company !== undefined) patch.Company = text(body.Company, 120);
     if (body.Note !== undefined) patch.Note = text(body.Note, 500);
 
+    if (body.Avatar_url !== undefined) {
+      const url = String(body.Avatar_url ?? '').trim();
+      if (!/^https:\/\//.test(url) || url.length > 500) throw fail('Link ảnh chân dung không hợp lệ');
+      patch.Avatar_url = url;
+    }
+
     if (body.Gender !== undefined) {
       if (body.Gender !== null && body.Gender !== '' && !['male', 'female'].includes(body.Gender)) {
         throw fail('Giới tính không hợp lệ');
@@ -323,10 +335,34 @@ class EventCmsService {
       .from('participant')
       .update(patch)
       .eq('Participant_code', ticket.Participant_id)
-      .select('Fullname, Alt_name, Gender, Phone, Email, Role, Position, Company, Note')
+      .select('Fullname, Alt_name, Gender, Phone, Email, Role, Position, Company, Note, Avatar_url')
       .single();
     if (error) throw error;
     return data;
+  }
+
+  /**
+   * Đổi trạng thái thiệp mời (quyền ticket.edit). Chỉ được đặt 'todo' (chờ gửi) hoặc 'pending' (hủy gửi);
+   * các trạng thái thực tế done/error/doing do luồng gửi mail ghi, ở đây chỉ xem.
+   * Thiệp đang được gửi (doing) thì không đổi để khỏi đụng luồng gửi.
+   */
+  async updateInviteStatus(ticketId, status) {
+    const fail = (msg, code = 400) => { const e = new Error(msg); e.status = code; return e; };
+    if (!['todo', 'pending'].includes(status)) throw fail('Chỉ được đặt "Chờ gửi" hoặc "Hủy gửi"');
+
+    const { data, error } = await supabase
+      .from('event_ticket')
+      .update({ Invite_status: status })
+      .eq('Ticket_id', ticketId)
+      .neq('Invite_status', 'doing')
+      .select('Ticket_id, Invite_status, Invite_sent_at');
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      const { data: exists } = await supabase.from('event_ticket').select('Invite_status').eq('Ticket_id', ticketId).maybeSingle();
+      if (!exists) throw fail('Không tìm thấy vé', 404);
+      throw fail('Thiệp mời đang được gửi, vui lòng thử lại sau ít phút', 409);
+    }
+    return { Invite_status: data[0].Invite_status, Invite_sent_at: data[0].Invite_sent_at };
   }
 
   /**

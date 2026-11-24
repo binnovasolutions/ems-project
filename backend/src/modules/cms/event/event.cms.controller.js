@@ -106,6 +106,19 @@ class EventCmsController {
     }
   }
 
+  async updateInviteStatus(req, res) {
+    try {
+      const { Ticket_id, Invite_status } = req.body;
+      if (!Ticket_id || !Invite_status) return res.status(400).json({ status: 'failed', message: 'Thiếu mã vé hoặc trạng thái' });
+
+      const result = await eventCmsService.updateInviteStatus(Ticket_id, Invite_status);
+      return res.json({ status: 'success', error_code: null, message: 'Đã cập nhật trạng thái thiệp mời', data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi updateInviteStatus:', error.message);
+      return res.status(error.status || 500).json({ status: 'failed', message: error.message });
+    }
+  }
+
   async updateTicketInfo(req, res) {
     try {
       const { Ticket_id, ...body } = req.body;

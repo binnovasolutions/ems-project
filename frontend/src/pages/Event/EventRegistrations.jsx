@@ -15,6 +15,8 @@ const AVAILABLE_GATES = [
 ];
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
+// Trạng thái thiệp mời: chỉ todo / pending sửa được, còn lại do luồng gửi mail ghi (chỉ xem)
+const INVITE_LABEL = { todo: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Hủy gửi' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 
 let addRowIdCounter = 0;
@@ -63,6 +65,8 @@ export default function EventRegistrations() {
   const [typeFilter, setTypeFilter] = useState('all');   // all | member | guest
   const [ticketModal, setTicketModal] = useState({ open: false, item: null, form: null });
   const [isTicketSaving, setIsTicketSaving] = useState(false);
+  const [avatarUnlocked, setAvatarUnlocked] = useState(false);   // ảnh chân dung mặc định khóa
+  const [avatarConfirmOpen, setAvatarConfirmOpen] = useState(false);
 
   // STATE QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần)
   const emptyAddRow = () => ({
@@ -428,7 +432,7 @@ export default function EventRegistrations() {
   const applyTicketUpdate = (ticketId, data) =>
     setRegistrations(prev => prev.map(r => r.Ticket_id === ticketId ? { ...r, ...data } : r));
 
-  const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note'];
+  const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
   const TICKET_FIELDS = ['Attendee_type', 'Attend_gala', 'Gala_fee', 'Paid'];
 
   const openTicketModal = (item) => {
@@ -443,6 +447,9 @@ export default function EventRegistrations() {
       Position: item.Position || '',
       Company: item.Company || '',
       Note: item.Note || '',
+      Avatar_url: item.Avatar_url || '',
+      // Thiệp mời
+      Invite_status: item.Invite_status || 'todo',
       // Vé / Gala
       Attendee_type: item.Attendee_type || '',
       Attend_gala: !!item.Attend_gala,
@@ -450,6 +457,8 @@ export default function EventRegistrations() {
       Paid: !!item.Paid_at
     };
     // orig = bản gốc lúc mở, dùng để so sánh / khôi phục
+    setAvatarUnlocked(false);
+    setAvatarConfirmOpen(false);
     setTicketModal({ open: true, item, form, orig: { ...form } });
   };
 
@@ -458,7 +467,7 @@ export default function EventRegistrations() {
     !!ticketModal.form && normVal(k, ticketModal.form[k]) !== normVal(k, ticketModal.orig[k]);
   const changedKeys = ticketModal.form
     ? [
-        ...(can('ticket.edit') ? PERSON_FIELDS : []),
+        ...(can('ticket.edit') ? [...PERSON_FIELDS, 'Invite_status'] : []),
         // số tiền / thanh toán chỉ tính khi đang tham gia Gala (không thì ô đó bị ẩn)
         ...(can('ticket.pay') ? TICKET_FIELDS.filter(k => ticketModal.form.Attend_gala || (k !== 'Gala_fee' && k !== 'Paid')) : [])
       ].filter(isChanged)
@@ -494,6 +503,10 @@ export default function EventRegistrations() {
       showToast('Họ tên phải từ 2 ký tự trở lên', 'error');
       return;
     }
+    if (personChanged.includes('Avatar_url') && !/^https:\/\//.test(form.Avatar_url.trim())) {
+      showToast('Link ảnh chân dung phải bắt đầu bằng https://', 'error');
+      return;
+    }
 
     setIsTicketSaving(true);
     try {
@@ -520,6 +533,18 @@ export default function EventRegistrations() {
         });
         if (!res?.success) {
           showToast(res?.error || 'Cập nhật vé thất bại', 'error');
+          return;
+        }
+        applyTicketUpdate(item.Ticket_id, res.data);
+      }
+
+      if (can('ticket.edit') && isChanged('Invite_status')) {
+        const res = await apiService.post(ENDPOINTS.UPDATE_INVITE, {
+          Ticket_id: item.Ticket_id,
+          Invite_status: form.Invite_status
+        });
+        if (!res?.success) {
+          showToast(res?.error || 'Cập nhật trạng thái thiệp mời thất bại', 'error');
           return;
         }
         applyTicketUpdate(item.Ticket_id, res.data);
@@ -766,6 +791,29 @@ export default function EventRegistrations() {
           </div>
         );
         const readonlyBox = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-2 text-sm';
+        // Ảnh chân dung: mặc định khóa, chỉ sửa link (tải ảnh làm ở Thư viện Media rồi dán link vào đây)
+        const avatarSrc = f.Avatar_url || avatarFallback(f.Fullname, 'ff0000');
+        const avatarBlock = (
+          <div className="shrink-0 w-32">
+            {lbl('Ảnh', 'Avatar_url')}
+            <div className={`relative w-32 h-32 rounded-xl overflow-hidden border-2 bg-gray-100 ${isChanged('Avatar_url') ? 'border-amber-400' : 'border-gray-200'}`}>
+              <img
+                src={avatarSrc} alt="Ảnh chân dung" className="w-full h-full object-cover"
+                onError={(e) => { e.target.src = avatarFallback(f.Fullname, 'ff0000'); }}
+              />
+              <button
+                type="button"
+                onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : setAvatarConfirmOpen(true))}
+                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white/95 shadow border border-gray-200 flex items-center justify-center cursor-pointer hover:bg-white"
+                title={avatarUnlocked ? 'Khóa lại ảnh' : 'Mở khóa để sửa ảnh'}
+              >
+                <i className={`ph text-sm ${avatarUnlocked ? 'ph-lock-simple-open text-amber-600' : 'ph-lock-simple text-gray-600'}`}></i>
+              </button>
+            </div>
+          </div>
+        );
+        const invOrig = ticketModal.orig.Invite_status;
+        const invOptions = ['todo', 'pending', ...(['todo', 'pending'].includes(invOrig) ? [] : [invOrig])];
         const sectionRestore = (keys) => keys.some(isChanged) && (
           <button type="button" onClick={() => restoreFields(keys)}
             className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer">
@@ -774,6 +822,7 @@ export default function EventRegistrations() {
         );
 
         return (
+          <>
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={closeTicketModal}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[96vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
 
@@ -799,10 +848,10 @@ export default function EventRegistrations() {
               {/* Nội dung */}
               <div className="px-6 py-4 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
 
-                {/* Thông tin hệ thống (chỉ đọc) */}
+                {/* Thông tin hệ thống + thiệp mời */}
                 <div className={card}>
-                  {cardTitle('ph-info', 'Thông tin hệ thống')}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {cardTitle('ph-info', 'Thông tin hệ thống và thiệp mời')}
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đăng ký lúc</span>
                       <div className={readonlyBox}>{formatDateTime(item?.Registered_at)}</div>
@@ -810,6 +859,34 @@ export default function EventRegistrations() {
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Check-in lúc</span>
                       <div className={readonlyBox}>{item?.Checked_in_at ? formatDateTime(item.Checked_in_at) : 'Chưa check-in'}</div>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đồng ý điều khoản</span>
+                      <div className={readonlyBox}>{item?.Consent_at ? formatDateTime(item.Consent_at) : '-'}</div>
+                    </div>
+                    <div>
+                      {lbl('Thiệp mời', 'Invite_status')}
+                      {showPerson ? (
+                        <select
+                          value={f.Invite_status}
+                          disabled={invOrig === 'doing'}
+                          onChange={e => setTicketForm({ Invite_status: e.target.value })}
+                          className={inp('Invite_status')}
+                          title={invOrig === 'doing' ? 'Thiệp đang được gửi, chưa thể đổi' : 'Chỉ đặt được Chờ gửi hoặc Hủy gửi; Đã gửi / Gửi lỗi do hệ thống ghi'}
+                        >
+                          {invOptions.map(v => (
+                            <option key={v} value={v}>
+                              {INVITE_LABEL[v]}{v === invOrig && !['todo', 'pending'].includes(v) ? ' (hiện tại)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className={readonlyBox}>{INVITE_LABEL[f.Invite_status] || f.Invite_status}</div>
+                      )}
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Gửi lần cuối lúc</span>
+                      <div className={readonlyBox}>{item?.Invite_sent_at ? formatDateTime(item.Invite_sent_at) : '-'}</div>
                     </div>
                   </div>
                 </div>
@@ -819,7 +896,9 @@ export default function EventRegistrations() {
                   <div className={card}>
                     {cardTitle('ph-user', 'Người tham dự', sectionRestore(PERSON_FIELDS))}
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="flex gap-4">
+                    {avatarBlock}
+                    <div className="flex-1 min-w-0 grid grid-cols-2 md:grid-cols-4 gap-3 content-start">
                       <div className="col-span-2">
                         {lbl('Họ tên *', 'Fullname')}
                         <input type="text" value={f.Fullname} onChange={e => setTicketForm({ Fullname: e.target.value })} className={inp('Fullname')} />
@@ -859,10 +938,20 @@ export default function EventRegistrations() {
                         <input type="text" value={f.Company} onChange={e => setTicketForm({ Company: e.target.value })} className={inp('Company')} />
                       </div>
 
-                      <div className="col-span-2 md:col-span-4">
+                      <div className="col-span-2">
                         {lbl('Ghi chú', 'Note')}
                         <input type="text" value={f.Note} onChange={e => setTicketForm({ Note: e.target.value })} className={inp('Note')} />
                       </div>
+                      <div className="col-span-2">
+                        {lbl('Link ảnh chân dung', 'Avatar_url')}
+                        <input
+                          type="text" value={f.Avatar_url} disabled={!avatarUnlocked}
+                          onChange={e => setTicketForm({ Avatar_url: e.target.value })}
+                          placeholder={avatarUnlocked ? 'Dán link ảnh từ Thư viện Media (https://...)' : 'Đang khóa — bấm biểu tượng khóa trên ảnh để sửa'}
+                          className={inp('Avatar_url')}
+                        />
+                      </div>
+                    </div>
                     </div>
                   </div>
                 )}
@@ -957,6 +1046,32 @@ export default function EventRegistrations() {
               </div>
             </div>
           </div>
+
+          {avatarConfirmOpen && (
+            <div className="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" onClick={() => setAvatarConfirmOpen(false)}>
+              <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
+                <div className="flex items-start gap-3">
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+                    <i className="ph ph-lock-simple-open text-xl"></i>
+                  </div>
+                  <div>
+                    <h4 className="text-base font-bold text-gray-800 m-0">Chỉnh sửa ảnh chân dung?</h4>
+                    <p className="text-sm text-gray-600 m-0 mt-1 leading-relaxed">
+                      Bạn muốn chỉnh sửa thông tin này? Ảnh đã được người tham dự gửi khi đăng ký và sẽ hiện trên màn hình chào mừng.
+                      Chỉ đổi khi cần thiết.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 mt-5">
+                  <button type="button" onClick={() => setAvatarConfirmOpen(false)}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">Hủy</button>
+                  <button type="button" onClick={() => { setAvatarUnlocked(true); setAvatarConfirmOpen(false); }}
+                    className="px-4 py-2 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] cursor-pointer">Mở khóa</button>
+                </div>
+              </div>
+            </div>
+          )}
+          </>
         );
       })()}
 
