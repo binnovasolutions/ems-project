@@ -448,6 +448,17 @@ export default function EventRegistrations() {
       open: true,
       item,
       form: {
+        // Người tham dự
+        Fullname: item.Fullname || '',
+        Alt_name: item.Alt_name || '',
+        Gender: item.Gender || '',
+        Phone: item.Phone || '',
+        Email: item.Email || '',
+        Role: item.Role || '',
+        Position: item.Position || '',
+        Company: item.Company || '',
+        Note: item.Note || '',
+        // Vé / Gala
         Attendee_type: item.Attendee_type || '',
         Attend_gala: !!item.Attend_gala,
         Gala_fee: item.Gala_fee || 0,
@@ -483,24 +494,50 @@ export default function EventRegistrations() {
     });
   };
 
+  // Lưu cả 2 phần theo quyền: người tham dự (ticket.edit) rồi vé/Gala (ticket.pay)
   const saveTicketModal = async () => {
     const { item, form } = ticketModal;
+    const canEditPerson = can('ticket.edit');
+    const canEditTicket = can('ticket.pay');
+
+    if (canEditPerson && form.Fullname.trim().length < 2) {
+      showToast('Họ tên phải từ 2 ký tự trở lên', 'error');
+      return;
+    }
+
     setIsTicketSaving(true);
     try {
-      const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, {
-        Ticket_id: item.Ticket_id,
-        Attendee_type: form.Attendee_type || null,
-        Attend_gala: form.Attend_gala,
-        Gala_fee: Number(form.Gala_fee) || 0,
-        Paid: form.Attend_gala ? form.Paid : false
-      });
-      if (res?.success) {
+      if (canEditPerson) {
+        const res = await apiService.post(ENDPOINTS.UPDATE_PARTICIPANT, {
+          Ticket_id: item.Ticket_id,
+          Fullname: form.Fullname, Alt_name: form.Alt_name, Gender: form.Gender || null,
+          Phone: form.Phone, Email: form.Email,
+          Role: form.Role, Position: form.Position, Company: form.Company, Note: form.Note
+        });
+        if (!res?.success) {
+          showToast(res?.error || 'Cập nhật thông tin người tham dự thất bại', 'error');
+          return;
+        }
         applyTicketUpdate(item.Ticket_id, res.data);
-        showToast('Đã cập nhật vé', 'success');
-        setTicketModal({ open: false, item: null, form: null });
-      } else {
-        showToast(res?.error || 'Cập nhật vé thất bại', 'error');
       }
+
+      if (canEditTicket) {
+        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, {
+          Ticket_id: item.Ticket_id,
+          Attendee_type: form.Attendee_type || null,
+          Attend_gala: form.Attend_gala,
+          Gala_fee: Number(form.Gala_fee) || 0,
+          Paid: form.Attend_gala ? form.Paid : false
+        });
+        if (!res?.success) {
+          showToast(res?.error || 'Cập nhật vé thất bại (thông tin người tham dự đã được lưu)', 'error');
+          return;
+        }
+        applyTicketUpdate(item.Ticket_id, res.data);
+      }
+
+      showToast('Đã cập nhật', 'success');
+      setTicketModal({ open: false, item: null, form: null });
     } catch (e) {
       showToast('Lỗi kết nối máy chủ', 'error');
     } finally {
@@ -704,72 +741,149 @@ export default function EventRegistrations() {
       {/* MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần, tạo vé 'registered' ngay) */}
       {ticketModal.open && ticketModal.form && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={closeTicketModal}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-gray-100">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-xl max-h-[92vh] flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-gray-100 shrink-0">
               <h3 className="text-base font-bold text-[#1e3a8a] m-0 flex items-center gap-2">
-                <i className="ph ph-ticket"></i> Sửa vé / Gala
+                <i className="ph ph-pencil-simple"></i> Sửa thông tin
               </h3>
               <p className="text-xs text-gray-500 m-0 mt-1">
-                {ticketModal.item?.Fullname} · <span className="font-mono">{ticketModal.item?.Ticket_id}</span>
+                Mã vé <span className="font-mono">{ticketModal.item?.Ticket_id}</span>
               </p>
             </div>
 
-            <div className="px-5 py-4 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-600 mb-1">Loại vé</label>
-                <select
-                  value={ticketModal.form.Attendee_type}
-                  onChange={e => onTicketTypeChange(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
-                >
-                  <option value="">— Chưa xác định —</option>
-                  <option value="member">Hội viên JCI Khánh Hòa</option>
-                  <option value="guest">Khách mời</option>
-                </select>
-              </div>
+            <div className="px-5 py-4 space-y-5 overflow-y-auto">
 
-              <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={ticketModal.form.Attend_gala}
-                  onChange={e => onTicketGalaToggle(e.target.checked)}
-                  className="w-4 h-4"
-                />
-                Tham dự Gala Dinner
-              </label>
+              {can('ticket.edit') && (
+                <section className="space-y-3">
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wide m-0 flex items-center gap-1.5">
+                    <i className="ph ph-user"></i> Người tham dự
+                  </h4>
 
-              {ticketModal.form.Attend_gala && (
-                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Họ tên <span className="text-red-500">*</span></label>
+                      <input type="text" value={ticketModal.form.Fullname} onChange={e => setTicketForm({ Fullname: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Xưng hô</label>
+                      <select value={ticketModal.form.Gender} onChange={e => setTicketForm({ Gender: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="">—</option>
+                        <option value="male">Ông</option>
+                        <option value="female">Bà</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Số điện thoại</label>
+                      <input type="text" inputMode="tel" value={ticketModal.form.Phone} onChange={e => setTicketForm({ Phone: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Email</label>
+                      <input type="email" value={ticketModal.form.Email} onChange={e => setTicketForm({ Email: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Chức danh</label>
+                      <input type="text" value={ticketModal.form.Role} onChange={e => setTicketForm({ Role: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Chức vụ</label>
+                      <input type="text" value={ticketModal.form.Position} onChange={e => setTicketForm({ Position: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-600 mb-1">Đơn vị / Công ty</label>
+                      <input type="text" value={ticketModal.form.Company} onChange={e => setTicketForm({ Company: e.target.value })}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-bold text-gray-600 mb-1">Số tiền Gala (đ)</label>
-                    <input
-                      type="number" min="0" step="1000"
-                      value={ticketModal.form.Gala_fee}
-                      onChange={e => setTicketForm({ Gala_fee: e.target.value })}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
-                    />
-                    <p className="text-[11px] text-gray-400 m-0 mt-1">
-                      Gợi ý: Hội viên {fmtMoney(GALA_FEE.member)}, Khách {fmtMoney(GALA_FEE.guest)}
-                    </p>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Tên gọi khác</label>
+                    <input type="text" value={ticketModal.form.Alt_name} onChange={e => setTicketForm({ Alt_name: e.target.value })}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Ghi chú</label>
+                    <textarea rows={2} value={ticketModal.form.Note} onChange={e => setTicketForm({ Note: e.target.value })}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none" />
+                  </div>
+                </section>
+              )}
+
+              {can('ticket.pay') && (
+                <section className={`space-y-3 ${can('ticket.edit') ? 'pt-4 border-t border-gray-100' : ''}`}>
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wide m-0 flex items-center gap-1.5">
+                    <i className="ph ph-ticket"></i> Vé / Gala
+                  </h4>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Loại vé</label>
+                    <select
+                      value={ticketModal.form.Attendee_type}
+                      onChange={e => onTicketTypeChange(e.target.value)}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
+                    >
+                      <option value="">— Chưa xác định —</option>
+                      <option value="member">Hội viên JCI Khánh Hòa</option>
+                      <option value="guest">Khách mời</option>
+                    </select>
                   </div>
 
                   <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={ticketModal.form.Paid}
-                      onChange={e => setTicketForm({ Paid: e.target.checked })}
+                      checked={ticketModal.form.Attend_gala}
+                      onChange={e => onTicketGalaToggle(e.target.checked)}
                       className="w-4 h-4"
                     />
-                    Đã nhận chuyển khoản
-                    {ticketModal.item?.Paid_at && ticketModal.form.Paid && (
-                      <span className="text-[11px] text-gray-400 font-normal">(thu lúc {formatDateTime(ticketModal.item.Paid_at)})</span>
-                    )}
+                    Tham dự Gala Dinner
                   </label>
-                </>
+
+                  {ticketModal.form.Attend_gala && (
+                    <>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-600 mb-1">Số tiền Gala (đ)</label>
+                        <input
+                          type="number" min="0" step="1000"
+                          value={ticketModal.form.Gala_fee}
+                          onChange={e => setTicketForm({ Gala_fee: e.target.value })}
+                          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+                        />
+                        <p className="text-[11px] text-gray-400 m-0 mt-1">
+                          Gợi ý: Hội viên {fmtMoney(GALA_FEE.member)}, Khách {fmtMoney(GALA_FEE.guest)}
+                        </p>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={ticketModal.form.Paid}
+                          onChange={e => setTicketForm({ Paid: e.target.checked })}
+                          className="w-4 h-4"
+                        />
+                        Đã nhận chuyển khoản
+                        {ticketModal.item?.Paid_at && ticketModal.form.Paid && (
+                          <span className="text-[11px] text-gray-400 font-normal">(thu lúc {formatDateTime(ticketModal.item.Paid_at)})</span>
+                        )}
+                      </label>
+                    </>
+                  )}
+                </section>
               )}
             </div>
 
-            <div className="px-5 py-3 border-t border-gray-100 flex justify-end gap-2">
+            <div className="px-5 py-3 border-t border-gray-100 flex justify-end gap-2 shrink-0">
               <button
                 type="button" onClick={closeTicketModal} disabled={isTicketSaving}
                 className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
@@ -1384,12 +1498,12 @@ export default function EventRegistrations() {
                                   <div className="text-[11px] text-gray-400 mt-0.5">Không dự Gala</div>
                                 )}
                               </div>
-                              {can('ticket.pay') && (
+                              {can('ticket.pay', 'ticket.edit') && (
                                 <button
                                   type="button"
                                   onClick={() => openTicketModal(item)}
                                   className="shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded border border-transparent text-gray-400 hover:border-[#1e3a8a] hover:text-[#1e3a8a] transition-colors cursor-pointer"
-                                  title="Sửa vé / Gala / thanh toán"
+                                  title="Sửa thông tin người tham dự / vé / thanh toán"
                                 >
                                   <i className="ph ph-pencil-simple text-sm"></i>
                                 </button>

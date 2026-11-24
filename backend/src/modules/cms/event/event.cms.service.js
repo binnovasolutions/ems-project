@@ -149,6 +149,7 @@ class EventCmsService {
         Keyword: p.Keyword || null,
         Company: p.Company || null,
         Position: p.Position || null,
+        Gender: p.Gender || null,
 
         Phone: p.Phone || null,
         Email: p.Email || null,
@@ -235,11 +236,97 @@ class EventCmsService {
         Keyword: p.Keyword || null,
         Company: p.Company || null,
         Position: p.Position || null,
+        Gender: p.Gender || null,
         Phone: p.Phone || null,
         Email: p.Email || null,
         Note: p.Note || null
       };
     });
+  }
+
+  /**
+   * Sửa thông tin người tham dự của một vé (quyền ticket.edit).
+   * body: { Fullname, Alt_name, Gender, Phone, Email, Role, Position, Company, Note } (field nào có mới sửa).
+   * SĐT đổi thì kiểm tra trùng trong CÙNG sự kiện, giống form đăng ký trên web.
+   */
+  async updateParticipantInfo(ticketId, body) {
+    const fail = (msg, status = 400) => { const e = new Error(msg); e.status = status; return e; };
+
+    const { data: ticket, error: tErr } = await supabase
+      .from('event_ticket')
+      .select('Ticket_id, Event_id, Participant_id')
+      .eq('Ticket_id', ticketId)
+      .maybeSingle();
+    if (tErr) throw tErr;
+    if (!ticket) throw fail('Không tìm thấy vé', 404);
+
+    const text = (v, max) => {
+      const t = String(v ?? '').trim();
+      return t === '' ? null : t.slice(0, max);
+    };
+    const patch = {};
+
+    if (body.Fullname !== undefined) {
+      const name = String(body.Fullname ?? '').trim();
+      if (name.length < 2 || name.length > 60) throw fail('Họ tên phải từ 2 đến 60 ký tự');
+      patch.Fullname = name;
+    }
+    if (body.Alt_name !== undefined) patch.Alt_name = text(body.Alt_name, 60);
+    if (body.Role !== undefined) patch.Role = text(body.Role, 80);
+    if (body.Position !== undefined) patch.Position = text(body.Position, 80);
+    if (body.Company !== undefined) patch.Company = text(body.Company, 120);
+    if (body.Note !== undefined) patch.Note = text(body.Note, 500);
+
+    if (body.Gender !== undefined) {
+      if (body.Gender !== null && body.Gender !== '' && !['male', 'female'].includes(body.Gender)) {
+        throw fail('Giới tính không hợp lệ');
+      }
+      patch.Gender = body.Gender || null;
+    }
+
+    if (body.Email !== undefined) {
+      const email = String(body.Email ?? '').trim().toLowerCase();
+      if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 100)) throw fail('Email chưa hợp lệ');
+      patch.Email = email || null;
+    }
+
+    if (body.Phone !== undefined) {
+      let phone = String(body.Phone ?? '').replace(/\D/g, '');
+      if (phone.startsWith('84') && phone.length === 11) phone = '0' + phone.slice(2);
+      if (phone && !/^0[0-9]{9}$/.test(phone)) throw fail('Số điện thoại chưa hợp lệ');
+      if (phone) {
+        // trùng SĐT với người khác trong cùng sự kiện thì từ chối
+        const { data: sameEvent, error: dErr } = await supabase
+          .from('event_ticket')
+          .select('Participant_id')
+          .eq('Event_id', ticket.Event_id)
+          .neq('Participant_id', ticket.Participant_id);
+        if (dErr) throw dErr;
+        const otherCodes = (sameEvent || []).map(x => x.Participant_id);
+        if (otherCodes.length > 0) {
+          const { data: dup, error: pErr } = await supabase
+            .from('participant')
+            .select('Participant_code')
+            .eq('Phone', phone)
+            .in('Participant_code', otherCodes)
+            .limit(1);
+          if (pErr) throw pErr;
+          if (dup && dup.length > 0) throw fail('SĐT này đã được đăng ký cho một người khác trong sự kiện.');
+        }
+      }
+      patch.Phone = phone || null;
+    }
+
+    if (Object.keys(patch).length === 0) throw fail('Không có thông tin nào để cập nhật');
+
+    const { data, error } = await supabase
+      .from('participant')
+      .update(patch)
+      .eq('Participant_code', ticket.Participant_id)
+      .select('Fullname, Alt_name, Gender, Phone, Email, Role, Position, Company, Note')
+      .single();
+    if (error) throw error;
+    return data;
   }
 
   /**
