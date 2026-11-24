@@ -140,7 +140,6 @@ class EventCmsService {
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
-        Consent_at: t.Consent_at || null,
         Invite_status: t.Invite_status || 'todo',
         Invite_sent_at: t.Invite_sent_at || null,
 
@@ -231,7 +230,6 @@ class EventCmsService {
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
-        Consent_at: t.Consent_at || null,
         Invite_status: t.Invite_status || 'todo',
         Invite_sent_at: t.Invite_sent_at || null,
         participant_record_id: p.id || null,

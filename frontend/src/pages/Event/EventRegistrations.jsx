@@ -851,7 +851,7 @@ export default function EventRegistrations() {
                 {/* Thông tin hệ thống + thiệp mời */}
                 <div className={card}>
                   {cardTitle('ph-info', 'Thông tin hệ thống và thiệp mời')}
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đăng ký lúc</span>
                       <div className={readonlyBox}>{formatDateTime(item?.Registered_at)}</div>
@@ -859,10 +859,6 @@ export default function EventRegistrations() {
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Check-in lúc</span>
                       <div className={readonlyBox}>{item?.Checked_in_at ? formatDateTime(item.Checked_in_at) : 'Chưa check-in'}</div>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đồng ý điều khoản</span>
-                      <div className={readonlyBox}>{item?.Consent_at ? formatDateTime(item.Consent_at) : '-'}</div>
                     </div>
                     <div>
                       {lbl('Thiệp mời', 'Invite_status')}
