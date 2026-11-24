@@ -14,8 +14,6 @@ const AVAILABLE_GATES = [
   { id: 'gate5', label: 'Cổng 5' },
 ];
 
-// Giá Gala (chỉ để gợi ý số tiền khi sửa vé; số tiền thật của từng vé lưu ở Gala_fee)
-const GALA_FEE = { member: 450000, guest: 500000 };
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 
@@ -480,24 +478,9 @@ export default function EventRegistrations() {
   const setTicketForm = (patch) =>
     setTicketModal(prev => ({ ...prev, form: { ...prev.form, ...patch } }));
 
-  // Đổi loại vé / bật Gala thì gợi ý lại số tiền nếu đang là 0 hoặc đang đúng giá mặc định của loại cũ
-  const onTicketTypeChange = (type) => {
-    const f = ticketModal.form;
-    const wasDefault = f.Gala_fee === 0 || f.Gala_fee === GALA_FEE[f.Attendee_type];
-    setTicketForm({
-      Attendee_type: type,
-      ...(f.Attend_gala && wasDefault && GALA_FEE[type] ? { Gala_fee: GALA_FEE[type] } : {})
-    });
-  };
-
-  const onTicketGalaToggle = (checked) => {
-    const f = ticketModal.form;
-    setTicketForm({
-      Attend_gala: checked,
-      Gala_fee: checked ? (f.Gala_fee || GALA_FEE[f.Attendee_type] || 0) : 0,
-      Paid: checked ? f.Paid : false
-    });
-  };
+  // Số tiền do người sửa tự nhập, không tự gợi ý (mỗi vé có thể khác giá)
+  const onTicketTypeChange = (type) => setTicketForm({ Attendee_type: type });
+  const onTicketGalaToggle = (checked) => setTicketForm({ Attend_gala: checked });
 
   // Chỉ gửi những gì đã đổi: người tham dự (ticket.edit) rồi vé/Gala (ticket.pay)
   const saveTicketModal = async () => {
@@ -555,7 +538,7 @@ export default function EventRegistrations() {
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const fmt = (iso) => (iso ? formatDateTime(iso) : '');
-    const header = ['Mã vé', 'Họ tên', 'SĐT', 'Email', 'Tư cách', 'Chức danh', 'Chức vụ', 'Đơn vị',
+    const header = ['Mã vé', 'Họ tên', 'SĐT', 'Email', 'Tư cách', 'Vai trò hiệp hội', 'Chức vụ', 'Đơn vị',
       'Dự Gala', 'Số tiền Gala', 'Thu tiền', 'Ngày thu', 'Check-in', 'Giờ check-in', 'Giờ đăng ký'];
     const rows = filteredData.map(r => [
       r.Ticket_id, r.Fullname,
@@ -751,20 +734,21 @@ export default function EventRegistrations() {
         const item = ticketModal.item;
         const showPerson = can('ticket.edit');
         const showTicket = can('ticket.pay');
+        const galaOn = f.Attend_gala;
 
         // style ô nhập: ô đã sửa đổi nền vàng
         const inp = (k) =>
-          `w-full border rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 ${
+          `w-full border rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${
             isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'
           }`;
         const lbl = (text, k) => (
-          <div className="flex items-center justify-between mb-1">
-            <span className={`text-[11px] font-bold uppercase tracking-wide ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{text}</span>
+          <div className="flex items-center justify-between mb-1 h-4">
+            <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{text}</span>
             {isChanged(k) && (
               <button
                 type="button"
                 onClick={() => restoreFields([k])}
-                className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer"
+                className="shrink-0 text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer"
                 title="Trả về giá trị ban đầu"
               >
                 <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục
@@ -772,23 +756,6 @@ export default function EventRegistrations() {
             )}
           </div>
         );
-        // nút chọn dạng gạt (giống Remote / On-site)
-        const seg = (k, value, label) => {
-          const selected = f[k] === value;
-          return (
-            <button
-              type="button"
-              onClick={() => setTicketForm({ [k]: value })}
-              className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
-                selected
-                  ? (isChanged(k) ? 'bg-amber-100 border-amber-500 text-amber-800' : 'bg-blue-50 border-blue-500 text-blue-700')
-                  : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        };
         const card = 'bg-slate-50 border border-blue-100 rounded-xl p-4 space-y-3';
         const cardTitle = (icon, text, right) => (
           <div className="flex items-center justify-between">
@@ -799,19 +766,24 @@ export default function EventRegistrations() {
           </div>
         );
         const readonlyBox = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-2 text-sm';
-        const ticketDirty = TICKET_FIELDS.some(isChanged);
+        const sectionRestore = (keys) => keys.some(isChanged) && (
+          <button type="button" onClick={() => restoreFields(keys)}
+            className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer">
+            <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục phần này
+          </button>
+        );
 
         return (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={closeTicketModal}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[96vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
 
               {/* Tiêu đề */}
-              <div className="px-6 py-4 bg-white border-b border-gray-100 shrink-0 flex items-start justify-between gap-3">
+              <div className="px-6 py-3 bg-white border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-lg font-extrabold text-gray-800 m-0 flex items-center gap-2 font-mono truncate">
                     <i className="ph ph-ticket text-blue-600"></i> {item?.Ticket_id}
                   </h3>
-                  <p className="text-xs text-gray-500 m-0 mt-0.5">Chi tiết vé và người tham dự</p>
+                  <p className="text-xs text-gray-500 m-0">Chi tiết vé và người tham dự</p>
                 </div>
                 {isDirty ? (
                   <span className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
@@ -825,23 +797,19 @@ export default function EventRegistrations() {
               </div>
 
               {/* Nội dung */}
-              <div className="px-6 py-5 space-y-4 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
+              <div className="px-6 py-4 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
 
                 {/* Thông tin hệ thống (chỉ đọc) */}
                 <div className={card}>
                   {cardTitle('ph-info', 'Thông tin hệ thống')}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1">Đăng ký lúc</span>
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đăng ký lúc</span>
                       <div className={readonlyBox}>{formatDateTime(item?.Registered_at)}</div>
                     </div>
                     <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1">Check-in lúc</span>
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Check-in lúc</span>
                       <div className={readonlyBox}>{item?.Checked_in_at ? formatDateTime(item.Checked_in_at) : 'Chưa check-in'}</div>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1">Thanh toán lúc</span>
-                      <div className={readonlyBox}>{item?.Paid_at ? formatDateTime(item.Paid_at) : '-'}</div>
                     </div>
                   </div>
                 </div>
@@ -849,61 +817,52 @@ export default function EventRegistrations() {
                 {/* Người tham dự */}
                 {showPerson && (
                   <div className={card}>
-                    {cardTitle('ph-user', 'Người tham dự', PERSON_FIELDS.some(isChanged) && (
-                      <button type="button" onClick={() => restoreFields(PERSON_FIELDS)}
-                        className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer">
-                        <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục phần này
-                      </button>
-                    ))}
+                    {cardTitle('ph-user', 'Người tham dự', sectionRestore(PERSON_FIELDS))}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="sm:col-span-2">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      <div className="col-span-2">
                         {lbl('Họ tên *', 'Fullname')}
                         <input type="text" value={f.Fullname} onChange={e => setTicketForm({ Fullname: e.target.value })} className={inp('Fullname')} />
                       </div>
                       <div>
                         {lbl('Xưng hô', 'Gender')}
-                        <div className="flex gap-2">
-                          {seg('Gender', 'male', 'Ông')}
-                          {seg('Gender', 'female', 'Bà')}
-                        </div>
+                        <select value={f.Gender} onChange={e => setTicketForm({ Gender: e.target.value })} className={inp('Gender')}>
+                          <option value="male">Ông</option>
+                          <option value="female">Bà</option>
+                          <option value="">Khác</option>
+                        </select>
                       </div>
-                    </div>
+                      <div>
+                        {lbl('Tên gọi khác', 'Alt_name')}
+                        <input type="text" value={f.Alt_name} onChange={e => setTicketForm({ Alt_name: e.target.value })} className={inp('Alt_name')} />
+                      </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         {lbl('Số điện thoại', 'Phone')}
                         <input type="text" inputMode="tel" value={f.Phone} onChange={e => setTicketForm({ Phone: e.target.value })} className={inp('Phone') + ' font-mono'} />
                       </div>
-                      <div>
+                      <div className="col-span-2">
                         {lbl('Email', 'Email')}
                         <input type="email" value={f.Email} onChange={e => setTicketForm({ Email: e.target.value })} className={inp('Email')} />
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        {lbl('Chức danh', 'Role')}
+                        {lbl('Vai trò tại các hiệp hội', 'Role')}
                         <input type="text" value={f.Role} onChange={e => setTicketForm({ Role: e.target.value })} className={inp('Role')} />
                       </div>
-                      <div>
+
+                      <div className="col-span-2">
                         {lbl('Chức vụ', 'Position')}
                         <input type="text" value={f.Position} onChange={e => setTicketForm({ Position: e.target.value })} className={inp('Position')} />
                       </div>
-                      <div>
+                      <div className="col-span-2">
                         {lbl('Đơn vị / Công ty', 'Company')}
                         <input type="text" value={f.Company} onChange={e => setTicketForm({ Company: e.target.value })} className={inp('Company')} />
                       </div>
-                    </div>
 
-                    <div>
-                      {lbl('Tên gọi khác', 'Alt_name')}
-                      <input type="text" value={f.Alt_name} onChange={e => setTicketForm({ Alt_name: e.target.value })} className={inp('Alt_name')} />
-                    </div>
-
-                    <div>
-                      {lbl('Ghi chú', 'Note')}
-                      <textarea rows={2} value={f.Note} onChange={e => setTicketForm({ Note: e.target.value })} className={inp('Note') + ' resize-none'} />
+                      <div className="col-span-2 md:col-span-4">
+                        {lbl('Ghi chú', 'Note')}
+                        <input type="text" value={f.Note} onChange={e => setTicketForm({ Note: e.target.value })} className={inp('Note')} />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -911,82 +870,69 @@ export default function EventRegistrations() {
                 {/* Vé / Gala */}
                 {showTicket && (
                   <div className={card}>
-                    {cardTitle('ph-ticket', 'Vé và Gala', ticketDirty && (
-                      <button type="button" onClick={() => restoreFields(TICKET_FIELDS)}
-                        className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer">
-                        <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục phần này
-                      </button>
-                    ))}
+                    {cardTitle('ph-ticket', 'Vé và Gala', sectionRestore(TICKET_FIELDS))}
 
-                    <div>
-                      {lbl('Tư cách', 'Attendee_type')}
-                      <select value={f.Attendee_type} onChange={e => onTicketTypeChange(e.target.value)} className={inp('Attendee_type')}>
-                        <option value="">— Chưa xác định —</option>
-                        <option value="member">Hội viên JCI Khánh Hòa</option>
-                        <option value="guest">Khách mời</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      {lbl('Gala Dinner', 'Attend_gala')}
-                      <div className="flex gap-2">
-                        <button
-                          type="button" onClick={() => onTicketGalaToggle(false)}
-                          className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
-                            !f.Attend_gala
-                              ? (isChanged('Attend_gala') ? 'bg-amber-100 border-amber-500 text-amber-800' : 'bg-blue-50 border-blue-500 text-blue-700')
-                              : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-                          }`}
-                        >Không tham gia</button>
-                        <button
-                          type="button" onClick={() => onTicketGalaToggle(true)}
-                          className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
-                            f.Attend_gala
-                              ? (isChanged('Attend_gala') ? 'bg-amber-100 border-amber-500 text-amber-800' : 'bg-blue-50 border-blue-500 text-blue-700')
-                              : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-                          }`}
-                        >Tham gia</button>
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                      <div>
+                        {lbl('Tư cách', 'Attendee_type')}
+                        <select value={f.Attendee_type} onChange={e => onTicketTypeChange(e.target.value)} className={inp('Attendee_type')}>
+                          <option value="">— Chưa xác định —</option>
+                          <option value="member">Hội viên</option>
+                          <option value="guest">Khách</option>
+                        </select>
                       </div>
-                    </div>
 
-                    {f.Attend_gala && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          {lbl('Số tiền Gala (đ)', 'Gala_fee')}
-                          <input type="number" min="0" step="1000" value={f.Gala_fee}
-                            onChange={e => setTicketForm({ Gala_fee: e.target.value })} className={inp('Gala_fee') + ' font-mono'} />
-                          <p className="text-[11px] text-gray-400 m-0 mt-1">
-                            Gợi ý: Hội viên {fmtMoney(GALA_FEE.member)}, Khách {fmtMoney(GALA_FEE.guest)}
-                          </p>
-                        </div>
-                        <div>
-                          {lbl('Thanh toán', 'Paid')}
-                          <div className="flex gap-2">
-                            <button
-                              type="button" onClick={() => setTicketForm({ Paid: false })}
-                              className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
-                                !f.Paid
-                                  ? (isChanged('Paid') ? 'bg-amber-100 border-amber-500 text-amber-800' : 'bg-blue-50 border-blue-500 text-blue-700')
-                                  : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-                              }`}
-                            >Chưa thanh toán</button>
-                            <button
-                              type="button" onClick={() => setTicketForm({ Paid: true })}
-                              className={`flex-1 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
-                                f.Paid
-                                  ? (isChanged('Paid') ? 'bg-amber-100 border-amber-500 text-amber-800' : 'bg-blue-50 border-blue-500 text-blue-700')
-                                  : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
-                              }`}
-                            >Đã thanh toán</button>
-                          </div>
+                      <div>
+                        {lbl('Gala Dinner', 'Attend_gala')}
+                        <label className={`flex items-center gap-2 border rounded-lg px-3 py-2 text-sm font-semibold cursor-pointer select-none transition-colors ${
+                          isChanged('Attend_gala') ? 'bg-amber-50 border-amber-400 text-amber-800' : 'bg-white border-gray-300 text-gray-700'
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={galaOn}
+                            onChange={e => onTicketGalaToggle(e.target.checked)}
+                            className="w-4 h-4"
+                          />
+                          Tham gia
+                        </label>
+                      </div>
+
+                      <div>
+                        {lbl('Số tiền Gala (đ)', 'Gala_fee')}
+                        <input
+                          type="number" min="0" step="1000" disabled={!galaOn}
+                          value={f.Gala_fee}
+                          onChange={e => setTicketForm({ Gala_fee: e.target.value })}
+                          className={inp('Gala_fee') + ' font-mono'}
+                        />
+                      </div>
+
+                      <div>
+                        {lbl('Thanh toán', 'Paid')}
+                        <select
+                          value={f.Paid ? '1' : '0'} disabled={!galaOn}
+                          onChange={e => setTicketForm({ Paid: e.target.value === '1' })}
+                          className={inp('Paid')}
+                        >
+                          <option value="0">Chưa thanh toán</option>
+                          <option value="1">Thanh toán</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Thanh toán lúc</span>
+                        <div className={readonlyBox}>
+                          {galaOn && f.Paid
+                            ? (item?.Paid_at ? formatDateTime(item.Paid_at) : 'Ghi nhận khi lưu')
+                            : '-'}
                         </div>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Chân: Khôi phục / Hủy / Lưu */}
+              {/* Chân: Khôi phục / Đóng / Lưu */}
               <div className="px-6 py-3 border-t border-gray-100 bg-white flex items-center justify-between gap-2 shrink-0">
                 <button
                   type="button" onClick={restoreAll} disabled={!isDirty || isTicketSaving}
@@ -1068,7 +1014,7 @@ export default function EventRegistrations() {
                       className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
                     />
                     <input
-                      type="text" placeholder="Chức danh" value={row.Role} disabled={isAdding}
+                      type="text" placeholder="Vai trò tại các hiệp hội" value={row.Role} disabled={isAdding}
                       onChange={e => updateAddRow(row._id, 'Role', e.target.value)}
                       className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
                     />
@@ -1469,7 +1415,7 @@ export default function EventRegistrations() {
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-3 font-bold w-[12%]">Mã số vé</th>
                   <th className="py-2.5 px-3 font-bold w-[17%]">Người tham gia</th>
-                  <th className="py-2.5 px-3 font-bold w-[10%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[10%]">Vai trò hiệp hội</th>
                   <th className="py-2.5 px-3 font-bold w-[12%]">Chức vụ & Đơn vị</th>
                   <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
                   <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
@@ -1501,7 +1447,7 @@ export default function EventRegistrations() {
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
                   <th className="py-2.5 px-3 font-bold w-[12%]">Mã số vé</th>
                   <th className="py-2.5 px-3 font-bold w-[17%]">Người tham gia</th>
-                  <th className="py-2.5 px-3 font-bold w-[10%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[10%]">Vai trò hiệp hội</th>
                   <th className="py-2.5 px-3 font-bold w-[12%]">Chức vụ & Đơn vị</th>
                   <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
                   <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
@@ -1609,7 +1555,7 @@ export default function EventRegistrations() {
                                     className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
                                     title={`Thanh toán lúc ${formatDateTime(item.Paid_at)}`}
                                   >
-                                    Tham gia / Đã thanh toán
+                                    Tham gia / Thanh toán
                                   </span>
                                 ) : (
                                   <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">
