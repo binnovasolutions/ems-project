@@ -430,19 +430,6 @@ export default function EventRegistrations() {
   const applyTicketUpdate = (ticketId, data) =>
     setRegistrations(prev => prev.map(r => r.Ticket_id === ticketId ? { ...r, ...data } : r));
 
-  // Nút "Đã thu" nhanh trên dòng: xác nhận rồi ghi Paid_at
-  const handleQuickPaid = async (item) => {
-    const ok = window.confirm(`Xác nhận đã nhận ${fmtMoney(item.Gala_fee)} chuyển khoản Gala của ${item.Fullname || item.Ticket_id}?`);
-    if (!ok) return;
-    const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: true });
-    if (res?.success) {
-      applyTicketUpdate(item.Ticket_id, res.data);
-      showToast('Đã ghi nhận chuyển khoản', 'success');
-    } else {
-      showToast(res?.error || 'Ghi nhận thất bại', 'error');
-    }
-  };
-
   const openTicketModal = (item) => {
     setTicketModal({
       open: true,
@@ -610,8 +597,7 @@ export default function EventRegistrations() {
         </div>
       </td>
       <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-12"></div></td>
-      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-10"></div></td>
-      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-16"></div></td>
+      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-24"></div></td>
       <td className="py-2 px-4 text-center">
         <div className="h-5 bg-gray-200 rounded-full mx-auto w-[36px]"></div>
       </td>
@@ -1356,14 +1342,13 @@ export default function EventRegistrations() {
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Mã số vé</th>
-                  <th className="py-2.5 px-3 font-bold w-[15%]">Người tham gia</th>
-                  <th className="py-2.5 px-3 font-bold w-[9%]">Chức danh</th>
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-3 font-bold w-[12%]">Mã số vé</th>
+                  <th className="py-2.5 px-3 font-bold w-[17%]">Người tham gia</th>
+                  <th className="py-2.5 px-3 font-bold w-[10%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[12%]">Chức vụ & Đơn vị</th>
                   <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
                   <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
-                  <th className="py-2.5 px-3 font-bold w-[9%]">Dự Gala</th>
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Thanh toán</th>
+                  <th className="py-2.5 px-3 font-bold w-[15%]">Gala</th>
                   <th className="py-2.5 px-3 font-bold w-[7%] text-center">Check-in</th>
                   <th className="py-2.5 px-2 font-bold w-[3%]"></th>
                 </tr>
@@ -1389,14 +1374,13 @@ export default function EventRegistrations() {
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Mã số vé</th>
-                  <th className="py-2.5 px-3 font-bold w-[15%]">Người tham gia</th>
-                  <th className="py-2.5 px-3 font-bold w-[9%]">Chức danh</th>
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-3 font-bold w-[12%]">Mã số vé</th>
+                  <th className="py-2.5 px-3 font-bold w-[17%]">Người tham gia</th>
+                  <th className="py-2.5 px-3 font-bold w-[10%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[12%]">Chức vụ & Đơn vị</th>
                   <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
                   <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
-                  <th className="py-2.5 px-3 font-bold w-[9%]">Dự Gala</th>
-                  <th className="py-2.5 px-3 font-bold w-[11%]">Thanh toán</th>
+                  <th className="py-2.5 px-3 font-bold w-[15%]">Gala</th>
                   <th className="py-2.5 px-3 font-bold w-[7%] text-center">Check-in</th>
                   <th className="py-2.5 px-2 font-bold w-[3%]"></th>
                 </tr>
@@ -1495,44 +1479,24 @@ export default function EventRegistrations() {
                           <td className="py-2 px-3">
                             {item.Attend_gala ? (
                               <>
-                                <div className="text-[12px] font-bold text-green-700">Có</div>
-                                <div className="text-[11px] font-mono text-gray-500">{fmtMoney(item.Gala_fee)}</div>
-                              </>
-                            ) : (
-                              <span className="text-gray-300">—</span>
-                            )}
-                          </td>
-
-                          <td className="py-2 px-3">
-                            {item.Attend_gala ? (
-                              <div className="flex items-center gap-1.5">
                                 {item.Paid_at ? (
                                   <span
-                                    className="text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
+                                    className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
                                     title={`Thanh toán lúc ${formatDateTime(item.Paid_at)}`}
                                   >
-                                    Đã thanh toán
+                                    Tham gia / Đã thanh toán
                                   </span>
                                 ) : (
-                                  <>
-                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">
-                                      Chưa thanh toán
-                                    </span>
-                                    {can('ticket.pay') && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleQuickPaid(item)}
-                                        className="shrink-0 flex items-center justify-center w-[22px] h-[22px] rounded-full border border-gray-300 text-gray-400 hover:bg-green-600 hover:border-green-600 hover:text-white transition-colors cursor-pointer"
-                                        title="Ghi nhận đã nhận chuyển khoản"
-                                      >
-                                        <i className="ph ph-check text-xs"></i>
-                                      </button>
-                                    )}
-                                  </>
+                                  <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">
+                                    Tham gia / Chưa thanh toán
+                                  </span>
                                 )}
-                              </div>
+                                <div className="text-[11px] font-mono text-gray-500 mt-0.5">{fmtMoney(item.Gala_fee)}</div>
+                              </>
                             ) : (
-                              <span className="text-gray-300">—</span>
+                              <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap">
+                                Không tham gia
+                              </span>
                             )}
                           </td>
 
@@ -1578,7 +1542,7 @@ export default function EventRegistrations() {
 
                         {isExpanded && (
                           <tr className="bg-gray-50/50">
-                            <td colSpan="10" className="py-3 px-4 pt-0">
+                            <td colSpan="9" className="py-3 px-4 pt-0">
                               <div className="flex flex-col gap-2 p-3 bg-white border border-gray-200 rounded-lg shadow-sm text-xs animate-fade-in ml-[16%] lg:ml-[16%]">
                                 <div className="flex items-center gap-8">
                                   <div className="flex items-center gap-2">
@@ -1606,7 +1570,7 @@ export default function EventRegistrations() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan="10" className="p-10 text-center text-gray-500 bg-white">
+                    <td colSpan="9" className="p-10 text-center text-gray-500 bg-white">
                       <div className="flex flex-col items-center justify-center">
                         <i className="ph ph-magnifying-glass text-3xl mb-2 text-gray-300"></i>
                         <p>Không tìm thấy kết quả nào phù hợp với bộ lọc tìm kiếm cục bộ.</p>
