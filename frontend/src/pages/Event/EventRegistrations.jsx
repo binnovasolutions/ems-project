@@ -801,14 +801,6 @@ export default function EventRegistrations() {
                 src={avatarSrc} alt="Ảnh chân dung" className="w-full h-full object-cover"
                 onError={(e) => { e.target.src = avatarFallback(f.Fullname, 'ff0000'); }}
               />
-              <button
-                type="button"
-                onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : setAvatarConfirmOpen(true))}
-                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white/95 shadow border border-gray-200 flex items-center justify-center cursor-pointer hover:bg-white"
-                title={avatarUnlocked ? 'Khóa lại ảnh' : 'Mở khóa để sửa ảnh'}
-              >
-                <i className={`ph text-sm ${avatarUnlocked ? 'ph-lock-simple-open text-amber-600' : 'ph-lock-simple text-gray-600'}`}></i>
-              </button>
             </div>
           </div>
         );
@@ -916,11 +908,11 @@ export default function EventRegistrations() {
                         {lbl('Số điện thoại', 'Phone')}
                         <input type="text" inputMode="tel" value={f.Phone} onChange={e => setTicketForm({ Phone: e.target.value })} className={inp('Phone') + ' font-mono'} />
                       </div>
-                      <div className="col-span-2">
+                      <div>
                         {lbl('Email', 'Email')}
                         <input type="email" value={f.Email} onChange={e => setTicketForm({ Email: e.target.value })} className={inp('Email')} />
                       </div>
-                      <div>
+                      <div className="col-span-2">
                         {lbl('Vai trò tại các hiệp hội', 'Role')}
                         <input type="text" value={f.Role} onChange={e => setTicketForm({ Role: e.target.value })} className={inp('Role')} />
                       </div>
@@ -940,12 +932,24 @@ export default function EventRegistrations() {
                       </div>
                       <div className="col-span-2">
                         {lbl('Link ảnh chân dung', 'Avatar_url')}
-                        <input
-                          type="text" value={f.Avatar_url} disabled={!avatarUnlocked}
-                          onChange={e => setTicketForm({ Avatar_url: e.target.value })}
-                          placeholder={avatarUnlocked ? 'Dán link ảnh từ Thư viện Media (https://...)' : 'Đang khóa — bấm biểu tượng khóa trên ảnh để sửa'}
-                          className={inp('Avatar_url')}
-                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="text" value={f.Avatar_url} disabled={!avatarUnlocked}
+                            onChange={e => setTicketForm({ Avatar_url: e.target.value })}
+                            placeholder={avatarUnlocked ? 'Dán link ảnh từ Thư viện Media (https://...)' : 'Đang khóa — bấm ổ khóa bên phải để sửa'}
+                            className={inp('Avatar_url')}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : setAvatarConfirmOpen(true))}
+                            className={`shrink-0 w-[38px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                              avatarUnlocked ? 'bg-amber-50 border-amber-400 text-amber-600 hover:bg-amber-100' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
+                            }`}
+                            title={avatarUnlocked ? 'Khóa lại ảnh' : 'Mở khóa để sửa ảnh'}
+                          >
+                            <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
                     </div>
