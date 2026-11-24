@@ -135,6 +135,12 @@ class EventCmsService {
         Registered_at: t.Registered_at,
         Checked_in_at: t.Checked_in_at,
 
+        // Thông tin vé / Gala
+        Attendee_type: t.Attendee_type || null,
+        Attend_gala: !!t.Attend_gala,
+        Gala_fee: t.Gala_fee || 0,
+        Paid_at: t.Paid_at || null,
+
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
         Alt_name: p.Alt_name || null,
@@ -217,6 +223,10 @@ class EventCmsService {
         Status_ticket: t.Status_ticket,
         Registered_at: t.Registered_at,
         Checked_in_at: t.Checked_in_at,
+        Attendee_type: t.Attendee_type || null,
+        Attend_gala: !!t.Attend_gala,
+        Gala_fee: t.Gala_fee || 0,
+        Paid_at: t.Paid_at || null,
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
         Alt_name: p.Alt_name || null,
@@ -230,6 +240,74 @@ class EventCmsService {
         Note: p.Note || null
       };
     });
+  }
+
+  /**
+   * Sửa thông tin vé/Gala và ghi nhận chuyển khoản (quyền ticket.pay).
+   * body: { Attendee_type?: 'member'|'guest'|null, Attend_gala?: boolean, Gala_fee?: number, Paid?: boolean }
+   * Paid=true -> Paid_at = now (giữ nguyên nếu đã có), Paid=false -> Paid_at = null.
+   * Không đi Gala thì Gala_fee = 0 và Paid_at = null.
+   */
+  async updateTicketInfo(ticketId, body) {
+    const { data: current, error: curErr } = await supabase
+      .from('event_ticket')
+      .select('Ticket_id, Attendee_type, Attend_gala, Gala_fee, Paid_at')
+      .eq('Ticket_id', ticketId)
+      .maybeSingle();
+    if (curErr) throw curErr;
+    if (!current) {
+      const err = new Error('Không tìm thấy vé');
+      err.status = 404;
+      throw err;
+    }
+
+    const patch = {};
+
+    if (body.Attendee_type !== undefined) {
+      if (body.Attendee_type !== null && !['member', 'guest'].includes(body.Attendee_type)) {
+        const err = new Error('Loại vé không hợp lệ (member | guest)');
+        err.status = 400;
+        throw err;
+      }
+      patch.Attendee_type = body.Attendee_type;
+    }
+
+    const attendGala = body.Attend_gala !== undefined ? body.Attend_gala === true : current.Attend_gala;
+    if (body.Attend_gala !== undefined) patch.Attend_gala = attendGala;
+
+    if (body.Gala_fee !== undefined) {
+      const fee = Number(body.Gala_fee);
+      if (!Number.isInteger(fee) || fee < 0 || fee > 99999999) {
+        const err = new Error('Số tiền Gala không hợp lệ');
+        err.status = 400;
+        throw err;
+      }
+      patch.Gala_fee = fee;
+    }
+
+    if (body.Paid !== undefined) {
+      patch.Paid_at = body.Paid === true ? (current.Paid_at || new Date().toISOString()) : null;
+    }
+
+    if (!attendGala) {
+      patch.Gala_fee = 0;
+      patch.Paid_at = null;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      const err = new Error('Không có thông tin nào để cập nhật');
+      err.status = 400;
+      throw err;
+    }
+
+    const { data, error } = await supabase
+      .from('event_ticket')
+      .update(patch)
+      .eq('Ticket_id', ticketId)
+      .select('Ticket_id, Attendee_type, Attend_gala, Gala_fee, Paid_at')
+      .single();
+    if (error) throw error;
+    return data;
   }
 
   async updateTicket(ticketId, statusTicket) {

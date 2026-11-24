@@ -14,6 +14,11 @@ const AVAILABLE_GATES = [
   { id: 'gate5', label: 'Cổng 5' },
 ];
 
+// Giá Gala (chỉ để gợi ý số tiền khi sửa vé; số tiền thật của từng vé lưu ở Gala_fee)
+const GALA_FEE = { member: 450000, guest: 500000 };
+const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
+const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
+
 let addRowIdCounter = 0;
 const nextAddRowId = () => `row-${Date.now()}-${++addRowIdCounter}`;
 
@@ -54,6 +59,12 @@ export default function EventRegistrations() {
   const [countdown, setCountdown] = useState(30);
 
   const [toast, setToast] = useState({ msg: '', type: 'default' });
+
+  // BỘ LỌC GALA / LOẠI VÉ + MODAL SỬA VÉ (thanh toán Gala)
+  const [galaFilter, setGalaFilter] = useState('all');   // all | gala | unpaid | paid | nogala
+  const [typeFilter, setTypeFilter] = useState('all');   // all | member | guest
+  const [ticketModal, setTicketModal] = useState({ open: false, item: null, form: null });
+  const [isTicketSaving, setIsTicketSaving] = useState(false);
 
   // STATE QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần)
   const emptyAddRow = () => ({
@@ -371,7 +382,13 @@ export default function EventRegistrations() {
     const total = registrations.length;
     const checkedIn = registrations.filter(r => r.Status_ticket === 'checked-in').length;
     const registered = registrations.filter(r => r.Status_ticket === 'registered').length;
-    return { total, checkedIn, registered };
+    const galaTickets = registrations.filter(r => r.Attend_gala);
+    const paidTickets = galaTickets.filter(r => r.Paid_at);
+    const galaCount = galaTickets.length;
+    const paidCount = paidTickets.length;
+    const expected = galaTickets.reduce((sum, r) => sum + (r.Gala_fee || 0), 0);
+    const collected = paidTickets.reduce((sum, r) => sum + (r.Gala_fee || 0), 0);
+    return { total, checkedIn, registered, galaCount, paidCount, expected, collected };
   }, [registrations]);
 
   const filteredData = useMemo(() => {
@@ -380,6 +397,15 @@ export default function EventRegistrations() {
     if (currentTab !== 'all') {
       result = result.filter(item => item.Status_ticket === currentTab);
     }
+
+    if (typeFilter !== 'all') {
+      result = result.filter(item => item.Attendee_type === typeFilter);
+    }
+
+    if (galaFilter === 'gala') result = result.filter(item => item.Attend_gala);
+    else if (galaFilter === 'unpaid') result = result.filter(item => item.Attend_gala && !item.Paid_at);
+    else if (galaFilter === 'paid') result = result.filter(item => item.Attend_gala && item.Paid_at);
+    else if (galaFilter === 'nogala') result = result.filter(item => !item.Attend_gala);
 
     if (searchTerm.trim()) {
       const lowerSearch = searchTerm.toLowerCase();
@@ -398,7 +424,114 @@ export default function EventRegistrations() {
     }
 
     return result;
-  }, [registrations, currentTab, searchTerm]);
+  }, [registrations, currentTab, searchTerm, galaFilter, typeFilter]);
+
+  // --- THANH TOÁN GALA / SỬA VÉ ---
+  const applyTicketUpdate = (ticketId, data) =>
+    setRegistrations(prev => prev.map(r => r.Ticket_id === ticketId ? { ...r, ...data } : r));
+
+  // Nút "Đã thu" nhanh trên dòng: xác nhận rồi ghi Paid_at
+  const handleQuickPaid = async (item) => {
+    const ok = window.confirm(`Xác nhận đã nhận ${fmtMoney(item.Gala_fee)} chuyển khoản Gala của ${item.Fullname || item.Ticket_id}?`);
+    if (!ok) return;
+    const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: true });
+    if (res?.success) {
+      applyTicketUpdate(item.Ticket_id, res.data);
+      showToast('Đã ghi nhận chuyển khoản', 'success');
+    } else {
+      showToast(res?.error || 'Ghi nhận thất bại', 'error');
+    }
+  };
+
+  const openTicketModal = (item) => {
+    setTicketModal({
+      open: true,
+      item,
+      form: {
+        Attendee_type: item.Attendee_type || '',
+        Attend_gala: !!item.Attend_gala,
+        Gala_fee: item.Gala_fee || 0,
+        Paid: !!item.Paid_at
+      }
+    });
+  };
+
+  const closeTicketModal = () => {
+    if (isTicketSaving) return;
+    setTicketModal({ open: false, item: null, form: null });
+  };
+
+  const setTicketForm = (patch) =>
+    setTicketModal(prev => ({ ...prev, form: { ...prev.form, ...patch } }));
+
+  // Đổi loại vé / bật Gala thì gợi ý lại số tiền nếu đang là 0 hoặc đang đúng giá mặc định của loại cũ
+  const onTicketTypeChange = (type) => {
+    const f = ticketModal.form;
+    const wasDefault = f.Gala_fee === 0 || f.Gala_fee === GALA_FEE[f.Attendee_type];
+    setTicketForm({
+      Attendee_type: type,
+      ...(f.Attend_gala && wasDefault && GALA_FEE[type] ? { Gala_fee: GALA_FEE[type] } : {})
+    });
+  };
+
+  const onTicketGalaToggle = (checked) => {
+    const f = ticketModal.form;
+    setTicketForm({
+      Attend_gala: checked,
+      Gala_fee: checked ? (f.Gala_fee || GALA_FEE[f.Attendee_type] || 0) : 0,
+      Paid: checked ? f.Paid : false
+    });
+  };
+
+  const saveTicketModal = async () => {
+    const { item, form } = ticketModal;
+    setIsTicketSaving(true);
+    try {
+      const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, {
+        Ticket_id: item.Ticket_id,
+        Attendee_type: form.Attendee_type || null,
+        Attend_gala: form.Attend_gala,
+        Gala_fee: Number(form.Gala_fee) || 0,
+        Paid: form.Attend_gala ? form.Paid : false
+      });
+      if (res?.success) {
+        applyTicketUpdate(item.Ticket_id, res.data);
+        showToast('Đã cập nhật vé', 'success');
+        setTicketModal({ open: false, item: null, form: null });
+      } else {
+        showToast(res?.error || 'Cập nhật vé thất bại', 'error');
+      }
+    } catch (e) {
+      showToast('Lỗi kết nối máy chủ', 'error');
+    } finally {
+      setIsTicketSaving(false);
+    }
+  };
+
+  // --- XUẤT EXCEL (CSV) đúng theo danh sách đang lọc ---
+  const exportCsv = () => {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const fmt = (iso) => (iso ? formatDateTime(iso) : '');
+    const header = ['Mã vé', 'Họ tên', 'SĐT', 'Email', 'Loại vé', 'Chức danh', 'Chức vụ', 'Đơn vị',
+      'Dự Gala', 'Số tiền Gala', 'Thu tiền', 'Ngày thu', 'Check-in', 'Giờ check-in', 'Giờ đăng ký'];
+    const rows = filteredData.map(r => [
+      r.Ticket_id, r.Fullname,
+      r.Phone ? `="${r.Phone}"` : '',            // giữ số 0 đầu khi mở bằng Excel
+      r.Email, TYPE_LABEL[r.Attendee_type] || '', r.Role, r.Position, r.Company,
+      r.Attend_gala ? 'Có' : 'Không', r.Attend_gala ? r.Gala_fee : '',
+      r.Attend_gala ? (r.Paid_at ? 'Đã thu' : 'Chưa thu') : '', fmt(r.Paid_at),
+      r.Status_ticket === 'checked-in' ? 'Đã check-in' : 'Chưa', fmt(r.Checked_in_at), fmt(r.Registered_at)
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map(row => row.map(esc).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `danh-sach-${eventId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const formatDateTime = (isoString) => {
     if (!isoString) return '-';
@@ -439,6 +572,7 @@ export default function EventRegistrations() {
           <div className="h-3 bg-gray-100 rounded w-24"></div>
         </div>
       </td>
+      <td className="py-2 px-4"><div className="h-3.5 bg-gray-200 rounded w-20"></div></td>
       <td className="py-2 px-4 text-center">
         <div className="h-5 bg-gray-200 rounded-full mx-auto w-[36px]"></div>
       </td>
@@ -568,6 +702,91 @@ export default function EventRegistrations() {
       )}
 
       {/* MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần, tạo vé 'registered' ngay) */}
+      {ticketModal.open && ticketModal.form && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={closeTicketModal}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-gray-100">
+              <h3 className="text-base font-bold text-[#1e3a8a] m-0 flex items-center gap-2">
+                <i className="ph ph-ticket"></i> Sửa vé / Gala
+              </h3>
+              <p className="text-xs text-gray-500 m-0 mt-1">
+                {ticketModal.item?.Fullname} · <span className="font-mono">{ticketModal.item?.Ticket_id}</span>
+              </p>
+            </div>
+
+            <div className="px-5 py-4 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-600 mb-1">Loại vé</label>
+                <select
+                  value={ticketModal.form.Attendee_type}
+                  onChange={e => onTicketTypeChange(e.target.value)}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">— Chưa xác định —</option>
+                  <option value="member">Hội viên JCI Khánh Hòa</option>
+                  <option value="guest">Khách mời</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ticketModal.form.Attend_gala}
+                  onChange={e => onTicketGalaToggle(e.target.checked)}
+                  className="w-4 h-4"
+                />
+                Tham dự Gala Dinner
+              </label>
+
+              {ticketModal.form.Attend_gala && (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 mb-1">Số tiền Gala (đ)</label>
+                    <input
+                      type="number" min="0" step="1000"
+                      value={ticketModal.form.Gala_fee}
+                      onChange={e => setTicketForm({ Gala_fee: e.target.value })}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+                    />
+                    <p className="text-[11px] text-gray-400 m-0 mt-1">
+                      Gợi ý: Hội viên {fmtMoney(GALA_FEE.member)}, Khách {fmtMoney(GALA_FEE.guest)}
+                    </p>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={ticketModal.form.Paid}
+                      onChange={e => setTicketForm({ Paid: e.target.checked })}
+                      className="w-4 h-4"
+                    />
+                    Đã nhận chuyển khoản
+                    {ticketModal.item?.Paid_at && ticketModal.form.Paid && (
+                      <span className="text-[11px] text-gray-400 font-normal">(thu lúc {formatDateTime(ticketModal.item.Paid_at)})</span>
+                    )}
+                  </label>
+                </>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-gray-100 flex justify-end gap-2">
+              <button
+                type="button" onClick={closeTicketModal} disabled={isTicketSaving}
+                className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button" onClick={saveTicketModal} disabled={isTicketSaving}
+                className="px-5 py-2 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] disabled:opacity-60 cursor-pointer"
+              >
+                {isTicketSaving ? 'Đang lưu...' : 'Lưu'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isAddModalOpen && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in px-4">
           <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-[1400px] h-[85vh] flex flex-col">
@@ -877,6 +1096,22 @@ export default function EventRegistrations() {
           </div>
         </div>
 
+        {can('ticket.pay') && (
+          <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+            {[
+              { label: 'Vé dự Gala', value: stats.galaCount, color: 'text-[#1e3a8a]' },
+              { label: 'Đã thu', value: `${stats.paidCount}/${stats.galaCount}`, color: 'text-green-600' },
+              { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
+              { label: 'Còn phải thu', value: fmtMoney(stats.expected - stats.collected), color: 'text-amber-600' },
+            ].map(card => (
+              <div key={card.label} className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg">
+                <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">{card.label}</span>
+                <span className={`text-lg font-black font-mono leading-none ${card.color}`}>{loading ? '...' : card.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
           <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
             
@@ -945,7 +1180,39 @@ export default function EventRegistrations() {
 
           </div>
 
-          <div className="flex bg-gray-100 p-1 rounded w-full md:w-auto border border-gray-200 mt-2 md:mt-0">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto mt-2 md:mt-0">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
+            title="Lọc theo loại vé"
+          >
+            <option value="all">Mọi loại vé</option>
+            <option value="member">Hội viên</option>
+            <option value="guest">Khách</option>
+          </select>
+          <select
+            value={galaFilter}
+            onChange={(e) => setGalaFilter(e.target.value)}
+            className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
+            title="Lọc theo Gala"
+          >
+            <option value="all">Tất cả Gala</option>
+            <option value="gala">Có dự Gala</option>
+            <option value="unpaid">Gala chưa thu tiền</option>
+            <option value="paid">Gala đã thu tiền</option>
+            <option value="nogala">Không dự Gala</option>
+          </select>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={loading || filteredData.length === 0}
+            className="bg-white border border-gray-300 text-gray-700 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] disabled:opacity-50 px-3 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            title="Tải danh sách đang hiển thị (mở được bằng Excel)"
+          >
+            <i className="ph ph-file-xls text-base"></i> Xuất Excel
+          </button>
+          <div className="flex bg-gray-100 p-1 rounded w-full md:w-auto border border-gray-200">
             {[
               { id: 'all', label: 'Tất cả' },
               { id: 'checked-in', label: 'Đã Check-in' },
@@ -964,20 +1231,22 @@ export default function EventRegistrations() {
               </button>
             ))}
           </div>
+          </div>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
-            <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[1300px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
-                  <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
-                  <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Chức vụ & Đơn vị</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Thời gian đăng ký</th>
-                  <th className="py-2.5 px-4 font-bold w-[10%] text-center">Trạng thái</th>
+                  <th className="py-2.5 px-4 font-bold w-[14%]">Mã số vé</th>
+                  <th className="py-2.5 px-4 font-bold w-[19%]">Thông tin người tham gia</th>
+                  <th className="py-2.5 px-4 font-bold w-[11%]">Chức danh</th>
+                  <th className="py-2.5 px-4 font-bold w-[15%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-4 font-bold w-[16%]">Thời gian đăng ký</th>
+                  <th className="py-2.5 px-4 font-bold w-[17%]">Vé / Gala</th>
+                  <th className="py-2.5 px-4 font-bold w-[8%] text-center">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
@@ -998,15 +1267,16 @@ export default function EventRegistrations() {
           </div>
         ) : (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
-            <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[1300px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-4 font-bold w-[16%]">Mã số vé</th>
-                  <th className="py-2.5 px-4 font-bold w-[23%]">Thông tin người tham gia</th>
-                  <th className="py-2.5 px-4 font-bold w-[13%]">Chức danh</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Chức vụ & Đơn vị</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Thời gian đăng ký</th>
-                  <th className="py-2.5 px-4 font-bold w-[10%] text-center">Trạng thái</th>
+                  <th className="py-2.5 px-4 font-bold w-[14%]">Mã số vé</th>
+                  <th className="py-2.5 px-4 font-bold w-[19%]">Thông tin người tham gia</th>
+                  <th className="py-2.5 px-4 font-bold w-[11%]">Chức danh</th>
+                  <th className="py-2.5 px-4 font-bold w-[15%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-4 font-bold w-[16%]">Thời gian đăng ký</th>
+                  <th className="py-2.5 px-4 font-bold w-[17%]">Vé / Gala</th>
+                  <th className="py-2.5 px-4 font-bold w-[8%] text-center">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
@@ -1088,6 +1358,45 @@ export default function EventRegistrations() {
                             </div>
                           </td>
 
+                          <td className="py-2 px-4">
+                            <div className="flex items-center gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-bold text-gray-600">{TYPE_LABEL[item.Attendee_type] || '—'}</div>
+                                {item.Attend_gala ? (
+                                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                    <span className="text-[12px] font-mono font-bold text-gray-800">{fmtMoney(item.Gala_fee)}</span>
+                                    {item.Paid_at ? (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap" title={`Thu lúc ${formatDateTime(item.Paid_at)}`}>Đã thu</span>
+                                    ) : can('ticket.pay') ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleQuickPaid(item)}
+                                        className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 hover:bg-green-600 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                                        title="Bấm khi đã nhận chuyển khoản"
+                                      >
+                                        Chưa thu · Thu
+                                      </button>
+                                    ) : (
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">Chưa thu</span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="text-[11px] text-gray-400 mt-0.5">Không dự Gala</div>
+                                )}
+                              </div>
+                              {can('ticket.pay') && (
+                                <button
+                                  type="button"
+                                  onClick={() => openTicketModal(item)}
+                                  className="shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded border border-transparent text-gray-400 hover:border-[#1e3a8a] hover:text-[#1e3a8a] transition-colors cursor-pointer"
+                                  title="Sửa vé / Gala / thanh toán"
+                                >
+                                  <i className="ph ph-pencil-simple text-sm"></i>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+
                           <td className="py-2 px-4 text-center">
                             <div className="flex items-center justify-center">
                               {isTicketLocked ? (
@@ -1117,7 +1426,7 @@ export default function EventRegistrations() {
 
                         {isExpanded && (
                           <tr className="bg-gray-50/50">
-                            <td colSpan="6" className="py-3 px-4 pt-0">
+                            <td colSpan="7" className="py-3 px-4 pt-0">
                               <div className="flex flex-col gap-2 p-3 bg-white border border-gray-200 rounded-lg shadow-sm text-xs animate-fade-in ml-[16%] lg:ml-[16%]">
                                 <div className="flex items-center gap-8">
                                   <div className="flex items-center gap-2">
@@ -1145,7 +1454,7 @@ export default function EventRegistrations() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan="6" className="p-10 text-center text-gray-500 bg-white">
+                    <td colSpan="7" className="p-10 text-center text-gray-500 bg-white">
                       <div className="flex flex-col items-center justify-center">
                         <i className="ph ph-magnifying-glass text-3xl mb-2 text-gray-300"></i>
                         <p>Không tìm thấy kết quả nào phù hợp với bộ lọc tìm kiếm cục bộ.</p>

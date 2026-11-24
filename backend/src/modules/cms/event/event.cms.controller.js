@@ -93,6 +93,19 @@ class EventCmsController {
     }
   }
 
+  async updateTicketInfo(req, res) {
+    try {
+      const { Ticket_id, ...body } = req.body;
+      if (!Ticket_id) return res.status(400).json({ status: 'failed', message: 'Thiếu mã vé' });
+
+      const result = await eventCmsService.updateTicketInfo(Ticket_id, body);
+      return res.json({ status: 'success', error_code: null, message: 'Cập nhật vé thành công', data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi updateTicketInfo:', error.message);
+      return res.status(error.status || 500).json({ status: 'failed', message: error.message });
+    }
+  }
+
   // --- 3. LED SCREEN REALTIME ---
   async updateLedScreen(req, res) {
     try {
