@@ -1193,8 +1193,7 @@ export default function EventRegistrations() {
                   <div>
                     <h4 className="text-base font-bold text-gray-800 m-0">Chỉnh sửa ảnh chân dung?</h4>
                     <p className="text-sm text-gray-600 m-0 mt-1 leading-relaxed">
-                      Bạn muốn chỉnh sửa thông tin này? Ảnh đã được người tham dự gửi khi đăng ký và sẽ hiện trên màn hình chào mừng.
-                      Chỉ đổi khi cần thiết.
+                      Ảnh do người đăng ký tự gửi, bạn có muốn thay đổi link ảnh khác?
                     </p>
                   </div>
                 </div>
