@@ -205,7 +205,7 @@ export default function EventQrScanner() {
   // ========================================================
   if (!isSetupDone) {
     return (
-      <div className="min-h-[100vh] flex items-center justify-center p-4 animate-fade-in font-sans bg-gray-50">
+      <div className="min-h-dvh flex items-center justify-center p-4 animate-fade-in font-sans bg-gray-50">
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 md:p-8 max-w-md w-full">
           <div className="w-16 h-16 bg-blue-50 text-[#1e3a8a] rounded-full flex items-center justify-center mx-auto mb-4">
             <i className="ph ph-qr-code text-4xl"></i>
@@ -277,7 +277,7 @@ export default function EventQrScanner() {
   const backgroundFlashClass = scanStatus === 'error' ? 'bg-red-900' : 'bg-gray-900';
 
   return (
-    <div className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-4 transition-colors duration-300 font-sans ${backgroundFlashClass}`}>
+    <div className={`fixed inset-0 z-50 flex flex-col items-center justify-between gap-3 p-4 overflow-y-auto transition-colors duration-300 font-sans ${backgroundFlashClass}`}>
       
       {/* THÔNG BÁO TOAST */}
       {toast.msg && (

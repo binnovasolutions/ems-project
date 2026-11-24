@@ -631,8 +631,90 @@ export default function EventRegistrations() {
     </tr>
   );
 
+  // ===== ĐIỆN THOẠI: mỗi người tham dự là một thẻ =====
+  const renderCheckinToggle = (item) => {
+    const checkedIn = item.Status_ticket === 'checked-in';
+    if (item.Status_ticket === 'lock') {
+      return <div title="Hệ thống đã khóa" className="p-1"><i className="ph ph-lock-simple font-bold text-red-600 text-lg"></i></div>;
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => handleToggleClick(item.Ticket_id, item.Status_ticket)}
+        disabled={!can('ticket.checkin')}
+        className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${checkedIn ? 'bg-green-500' : 'bg-gray-300'}`}
+        title={checkedIn ? 'Gạt để hủy check-in' : 'Gạt để check-in'}
+      >
+        <span className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${checkedIn ? 'translate-x-5' : 'translate-x-0'}`} />
+      </button>
+    );
+  };
+
+  const renderMobileCard = (item) => {
+    const checkedIn = item.Status_ticket === 'checked-in';
+    const subtitle = [item.Role, item.Position, item.Company].filter(Boolean).join(' · ');
+    return (
+      <div key={item.ticket_record_id || item.Ticket_id} className="border border-gray-200 rounded-lg p-3 bg-white">
+        <div className="flex items-start gap-3">
+          <img
+            src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
+            alt="avatar"
+            className="w-11 h-11 object-cover rounded-full border border-gray-200 shrink-0"
+            onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
+          />
+          <div className="flex-1 min-w-0">
+            <div className="font-bold text-[14px] text-gray-800 break-words leading-snug">{item.Fullname || '-'}</div>
+            <span className="mt-0.5 inline-block bg-blue-50 text-[#1e3a8a] border border-blue-100 px-1.5 py-0.5 rounded text-[10.5px] font-mono font-bold tracking-wide break-all">
+              {item.Ticket_id || '-'}
+            </span>
+            {subtitle && <div className="mt-1 text-[12px] text-gray-600 leading-snug break-words">{subtitle}</div>}
+          </div>
+          <div className="shrink-0 flex flex-col items-center gap-0.5">
+            {renderCheckinToggle(item)}
+            <span className={`text-[10px] font-bold ${checkedIn ? 'text-green-600' : 'text-gray-400'}`}>{checkedIn ? 'Đã check-in' : 'Chưa check-in'}</span>
+          </div>
+        </div>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {item.Attendee_type && (
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-100 text-gray-600'}`}>
+              {TYPE_LABEL[item.Attendee_type]}
+            </span>
+          )}
+          {item.Attend_gala ? (
+            <>
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${item.Paid_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                {item.Paid_at ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              </span>
+              <span className="text-[11px] font-mono text-gray-500">{fmtMoney(item.Gala_fee)}</span>
+            </>
+          ) : (
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap">Không tham gia</span>
+          )}
+        </div>
+
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <div className="min-w-0 text-[11.5px] text-gray-500 leading-relaxed">
+            {item.Phone && <div><a href={`tel:${item.Phone}`} className="font-mono text-[#1e3a8a] font-semibold">{item.Phone}</a></div>}
+            {item.Email && <div className="truncate">{item.Email}</div>}
+            <div>Đăng ký {formatDateTime(item.Registered_at)}{checkedIn ? ` · Check-in ${formatDateTime(item.Checked_in_at)}` : ''}</div>
+          </div>
+          {can('ticket.pay', 'ticket.edit') && (
+            <button
+              type="button"
+              onClick={() => openTicketModal(item)}
+              className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-md border border-[#1e3a8a] text-[#1e3a8a] text-[12px] font-bold bg-white cursor-pointer"
+            >
+              <i className="ph ph-pencil-simple text-sm"></i> Sửa
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="font-sans w-full h-full flex flex-col gap-4 animate-fade-in">
+    <div className="font-sans w-full md:h-full flex flex-col gap-4 animate-fade-in">
       
       {/* KHỐI POP-UP XÁC NHẬN HOẶC CHÀO MỪNG LED */}
       {confirmModal.isOpen && (
@@ -781,7 +863,7 @@ export default function EventRegistrations() {
             )}
           </div>
         );
-        const card = 'bg-slate-50 border border-blue-100 rounded-xl p-4 space-y-3';
+        const card = 'bg-slate-50 border border-blue-100 rounded-xl p-3 sm:p-4 space-y-3';
         const cardTitle = (icon, text, right) => (
           <div className="flex items-center justify-between">
             <h4 className="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider m-0 flex items-center gap-1.5">
@@ -794,9 +876,9 @@ export default function EventRegistrations() {
         // Ảnh chân dung: mặc định khóa, chỉ sửa link (tải ảnh làm ở Thư viện Media rồi dán link vào đây)
         const avatarSrc = f.Avatar_url || avatarFallback(f.Fullname, 'ff0000');
         const avatarBlock = (
-          <div className="shrink-0 w-32">
+          <div className="sm:shrink-0 sm:w-32">
             {lbl('Ảnh', 'Avatar_url')}
-            <div className={`relative w-32 h-32 rounded-xl overflow-hidden border-2 bg-gray-100 ${isChanged('Avatar_url') ? 'border-amber-400' : 'border-gray-200'}`}>
+            <div className={`relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden border-2 bg-gray-100 ${isChanged('Avatar_url') ? 'border-amber-400' : 'border-gray-200'}`}>
               <img
                 src={avatarSrc} alt="Ảnh chân dung" className="w-full h-full object-cover"
                 onError={(e) => { e.target.src = avatarFallback(f.Fullname, 'ff0000'); }}
@@ -815,11 +897,11 @@ export default function EventRegistrations() {
 
         return (
           <>
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={closeTicketModal}>
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2 sm:p-4" onClick={closeTicketModal}>
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[96vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
 
               {/* Tiêu đề */}
-              <div className="px-6 py-3 bg-white border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
+              <div className="px-3 sm:px-6 py-3 bg-white border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-lg font-extrabold text-gray-800 m-0 flex items-center gap-2 font-mono truncate">
                     <i className="ph ph-ticket text-blue-600"></i> {item?.Ticket_id}
@@ -838,7 +920,7 @@ export default function EventRegistrations() {
               </div>
 
               {/* Nội dung */}
-              <div className="px-6 py-4 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
+              <div className="px-3 sm:px-6 py-3 sm:py-4 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
 
                 {/* Thông tin hệ thống + thiệp mời */}
                 <div className={card}>
@@ -884,7 +966,7 @@ export default function EventRegistrations() {
                   <div className={card}>
                     {cardTitle('ph-user', 'Người tham dự', sectionRestore(PERSON_FIELDS))}
 
-                    <div className="flex gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                     {avatarBlock}
                     <div className="flex-1 min-w-0 grid grid-cols-2 md:grid-cols-4 gap-3 content-start">
                       <div className="col-span-2">
@@ -904,11 +986,11 @@ export default function EventRegistrations() {
                         <input type="text" value={f.Alt_name} onChange={e => setTicketForm({ Alt_name: e.target.value })} className={inp('Alt_name')} />
                       </div>
 
-                      <div>
+                      <div className="col-span-2 md:col-span-1">
                         {lbl('Số điện thoại', 'Phone')}
                         <input type="text" inputMode="tel" value={f.Phone} onChange={e => setTicketForm({ Phone: e.target.value })} className={inp('Phone') + ' font-mono'} />
                       </div>
-                      <div>
+                      <div className="col-span-2 md:col-span-1">
                         {lbl('Email', 'Email')}
                         <input type="email" value={f.Email} onChange={e => setTicketForm({ Email: e.target.value })} className={inp('Email')} />
                       </div>
@@ -1022,7 +1104,7 @@ export default function EventRegistrations() {
               </div>
 
               {/* Chân: Khôi phục / Đóng / Lưu */}
-              <div className="px-6 py-3 border-t border-gray-100 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 sm:px-6 py-3 border-t border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <button
                   type="button" onClick={restoreAll} disabled={!isDirty || isTicketSaving}
                   className="px-3 py-2 rounded-lg text-sm font-semibold text-amber-700 hover:bg-amber-50 disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
@@ -1264,7 +1346,7 @@ export default function EventRegistrations() {
         </div>
       )}
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden flex flex-col gap-4 flex-1 min-h-0">
+      <div className="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-gray-100 relative md:overflow-hidden flex flex-col gap-4 md:flex-1 md:min-h-0">
 
         <div className="shrink-0 pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex flex-col">
@@ -1302,12 +1384,12 @@ export default function EventRegistrations() {
             </button>
           </div>
 
-          <div className="shrink-0 w-full lg:w-auto flex items-center gap-2">
+          <div className="shrink-0 w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             {can('ticket.add') && (
               <button
                 type="button"
                 onClick={openAddModal}
-                className="w-full lg:w-auto bg-green-600 text-white hover:bg-green-700 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                className="w-full sm:w-auto bg-green-600 text-white hover:bg-green-700 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
               >
                 <i className="ph ph-user-plus text-base"></i> Thêm
               </button>
@@ -1316,7 +1398,7 @@ export default function EventRegistrations() {
             {can('ticket.checkin') && (
               <Link
                   to={`/event/scanner/${eventId}`}
-                  className="w-full lg:w-auto bg-gray-800 text-white hover:bg-black transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                  className="w-full sm:w-auto bg-gray-800 text-white hover:bg-black transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
                 >
                   <i className="ph ph-qr-code text-base"></i> Check-in QR
               </Link>
@@ -1325,7 +1407,7 @@ export default function EventRegistrations() {
             {can('led.use') && (
               <Link
                 to={`/event/quick-welcome/${eventId}`}
-                className="w-full lg:w-auto bg-amber-500 text-white hover:bg-amber-600 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap"
+                className="w-full sm:w-auto bg-amber-500 text-white hover:bg-amber-600 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap"
                 title="Chào mừng nhanh khách không đăng ký (không lưu danh sách)"
               >
                 <i className="ph ph-hand-waving text-base"></i> Chào nhanh
@@ -1336,7 +1418,7 @@ export default function EventRegistrations() {
               <Link 
                 to={selectedGate ? `/event/led-screen/${eventId}/${selectedGate}` : `/event/led-screen/${eventId}`} 
                 target="_blank"
-                className="w-full lg:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                className="w-full sm:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
                 title="Mở màn hình LED ở tab mới"
               >
                 <i className="ph ph-monitor-play text-base"></i> Màn hình LED
@@ -1345,40 +1427,40 @@ export default function EventRegistrations() {
 
             <Link 
               to="/event" 
-              className="w-full lg:w-auto bg-gray-100 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+              className="col-span-2 sm:col-span-1 w-full sm:w-auto bg-gray-100 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
             >
               <i className="ph ph-arrow-left"></i> Quay lại danh sách
             </Link>
           </div>
         </div>
 
-        <div className="shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-blue-50 flex items-center justify-center border border-blue-100 text-[#1e3a8a]">
+        <div className="shrink-0 grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:flex w-8 h-8 rounded bg-blue-50 items-center justify-center border border-blue-100 text-[#1e3a8a]">
               <i className="ph ph-ticket text-lg font-bold"></i>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Tổng lượt đăng ký</span>
+              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Tổng lượt đăng ký</span>
               <span className="text-lg font-black text-gray-800 font-mono leading-none">{loading ? '...' : stats.total}</span>
             </div>
           </div>
 
-          <div className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-green-50 flex items-center justify-center border border-green-100 text-green-600">
+          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:flex w-8 h-8 rounded bg-green-50 items-center justify-center border border-green-100 text-green-600">
               <i className="ph ph-user-check text-lg font-bold"></i>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Đã Check-in</span>
+              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Đã Check-in</span>
               <span className="text-lg font-black text-green-600 font-mono leading-none">{loading ? '...' : stats.checkedIn}</span>
             </div>
           </div>
 
-          <div className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-yellow-50 flex items-center justify-center border border-yellow-100 text-yellow-600">
+          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
+            <div className="hidden sm:flex w-8 h-8 rounded bg-yellow-50 items-center justify-center border border-yellow-100 text-yellow-600">
               <i className="ph ph-clock text-lg font-bold"></i>
             </div>
             <div>
-              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Chưa Check-In</span>
+              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Chưa Check-In</span>
               <span className="text-lg font-black text-yellow-600 font-mono leading-none">{loading ? '...' : stats.registered}</span>
             </div>
           </div>
@@ -1522,9 +1604,18 @@ export default function EventRegistrations() {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
         {loading ? (
-          <div className="overflow-x-auto border border-gray-200 rounded-lg">
+          <>
+          <div className="md:hidden space-y-2">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={`m-sk-${idx}`} className="animate-pulse border border-gray-200 rounded-lg p-3 flex gap-3">
+                <div className="w-11 h-11 rounded-full bg-gray-200 shrink-0"></div>
+                <div className="flex-1 space-y-2"><div className="h-4 bg-gray-200 rounded w-2/3"></div><div className="h-3 bg-gray-100 rounded w-1/2"></div></div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
@@ -1544,6 +1635,7 @@ export default function EventRegistrations() {
               </tbody>
             </table>
           </div>
+          </>
         ) : error ? (
           <div className="p-8 text-center text-red-500 bg-white border border-gray-200 rounded-lg flex items-center justify-center gap-2">
             <i className="ph ph-warning-circle text-xl"></i>
@@ -1556,7 +1648,16 @@ export default function EventRegistrations() {
             <p className="text-xs text-gray-400 mt-1">Hệ thống sẽ tự động cập nhật khi có đăng ký mới.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto border border-gray-200 rounded-lg">
+          <>
+          <div className="md:hidden space-y-2">
+            {filteredData.length > 0 ? filteredData.map(renderMobileCard) : (
+              <div className="p-8 text-center text-gray-500 border border-gray-200 rounded-lg">
+                <i className="ph ph-magnifying-glass text-3xl mb-2 text-gray-300"></i>
+                <p className="m-0">Không tìm thấy kết quả nào phù hợp với bộ lọc.</p>
+              </div>
+            )}
+          </div>
+          <div className="hidden md:block overflow-x-auto border border-gray-200 rounded-lg">
             <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
@@ -1767,6 +1868,7 @@ export default function EventRegistrations() {
               </tbody>
             </table>
           </div>
+          </>
         )}
         </div>
 

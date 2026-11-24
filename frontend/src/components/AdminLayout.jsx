@@ -67,6 +67,11 @@ const AdminLayout = () => {
       }
     });
 
+    // các trang con không nằm trong menu: đặt tiêu đề riêng cho thanh trên cùng (nhất là trên điện thoại)
+    if (currentPath.startsWith('/event/registrations')) currentTitle = 'Danh sách đăng ký';
+    else if (currentPath.startsWith('/event/quick-welcome')) currentTitle = 'Chào mừng nhanh';
+    else if (/^\/event\/[^/]+$/.test(currentPath) && currentPath !== '/event/add') currentTitle = 'Chi tiết sự kiện';
+
     setPageTitle(currentTitle);
   }, [location.pathname]);
 
@@ -98,7 +103,7 @@ const AdminLayout = () => {
   }, []);
 
   return (
-    <div className="flex h-screen bg-gray-100 font-sans overflow-hidden">
+    <div className="flex h-dvh bg-gray-100 font-sans overflow-hidden">
 
       {isSidebarOpen && (
         <div
@@ -128,7 +133,7 @@ const AdminLayout = () => {
           <h2 className="m-0 text-lg font-medium truncate">{pageTitle}</h2>
         </header>
 
-        <div className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="flex-1 p-3 sm:p-4 md:p-8 overflow-y-auto">
           <Outlet />
         </div>
       </main>

@@ -212,7 +212,7 @@ export default function EventList() {
 
   return (
     <>
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 font-sans animate-fade-in relative z-10">
+      <div className="bg-white p-3 sm:p-6 rounded-xl shadow-sm border border-gray-100 font-sans animate-fade-in relative z-10">
         
         <div className="mb-6 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
           <div className="flex flex-col md:flex-row items-start md:items-center gap-4 w-full xl:w-auto">
@@ -243,7 +243,7 @@ export default function EventList() {
                 <button
                   key={tab.id}
                   onClick={() => handleTabChange(tab.id)}
-                  className={`flex-1 md:flex-none px-4 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 ${
+                  className={`flex-1 md:flex-none px-2 sm:px-4 py-1.5 text-sm font-semibold rounded-md whitespace-nowrap transition-all duration-200 ${
                     currentTab === tab.id 
                       ? 'bg-white text-[#1e3a8a] shadow-sm border border-gray-200' 
                       : 'text-gray-500 hover:text-gray-800 border border-transparent'
@@ -273,7 +273,73 @@ export default function EventList() {
           </div>
         </div>
         
-        <div className="overflow-x-auto border border-gray-200 rounded-lg">
+        {/* ĐIỆN THOẠI: mỗi sự kiện một thẻ (bảng chỉ hiện từ màn hình vừa trở lên) */}
+        <div className="md:hidden space-y-3">
+          {loading && !searchTerm && !sortConfig.direction ? (
+            Array.from({ length: 3 }).map((_, idx) => (
+              <div key={`m-skeleton-${idx}`} className="animate-pulse border border-gray-200 rounded-lg p-3 space-y-2">
+                <div className="h-4 bg-gray-200 rounded w-24"></div>
+                <div className="h-4 bg-gray-200 rounded w-full"></div>
+                <div className="h-8 bg-gray-100 rounded w-full"></div>
+              </div>
+            ))
+          ) : displayEventList.length > 0 ? (
+            displayEventList.map((item) => {
+              const isInactive = item.Event_active === 'inactive';
+              return (
+                <div
+                  key={`m-${item.id}`}
+                  className={`border border-gray-200 rounded-lg p-3 ${isInactive ? 'opacity-60 bg-gray-50' : 'bg-white'}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#1e3a8a] text-[13px] font-mono">{item.Event_id}</span>
+                    <div className="shrink-0">{renderStatusEvent(item.Status_event)}</div>
+                  </div>
+                  <div className="mt-1.5 font-semibold text-[14px] text-gray-800 leading-snug break-words">{item.Title || '-'}</div>
+                  <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[12px] text-gray-800">
+                    <span className="text-[10px] uppercase text-green-600 font-bold tracking-wider self-center">Từ</span>
+                    <span className="font-semibold">{formatDateTime(item.Start_time)}</span>
+                    <span className="text-[10px] uppercase text-red-600 font-bold tracking-wider self-center">Đến</span>
+                    <span className="font-semibold">{formatDateTime(item.End_time)}</span>
+                  </div>
+                  {(can('ticket.view') || can('event.edit')) && (
+                    <div className="mt-3 flex gap-2">
+                      {can('ticket.view') && (
+                        <Link
+                          to={`/event/registrations/${item.Event_id}`}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#1e3a8a] bg-[#1e3a8a] text-white rounded-md text-[12px] font-bold whitespace-nowrap"
+                        >
+                          <i className="ph ph-users-three text-base"></i> Danh sách
+                        </Link>
+                      )}
+                      {can('event.edit') && (
+                        <Link
+                          to={`/event/${item.id}`}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#1e3a8a] text-[#1e3a8a] bg-white rounded-md text-[12px] font-bold whitespace-nowrap"
+                        >
+                          <i className="ph ph-gear text-base"></i> Chi tiết
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="p-8 text-center text-gray-500 border border-gray-200 rounded-lg">
+              {error ? (
+                <span className="text-red-500"><i className="ph ph-warning-circle text-xl mr-2 align-middle"></i>{error}</span>
+              ) : (
+                <div className="flex flex-col items-center justify-center">
+                  <i className="ph ph-calendar-check text-4xl mb-2 text-gray-300"></i>
+                  <p className="m-0">Không tìm thấy sự kiện nào phù hợp.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto border border-gray-200 rounded-lg">
           <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
             <thead>
               <tr className="bg-blue-50/80 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
