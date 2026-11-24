@@ -455,14 +455,6 @@ export default function EventRegistrations() {
     showToast('Đã chép link thiệp mời', 'success');
   };
 
-  // Chia sẻ link (điện thoại: mở bảng chia sẻ Zalo/Messenger...), chỉ hiện nút khi trình duyệt hỗ trợ
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const shareLink = async (l, name) => {
-    try {
-      await navigator.share({ title: `Thiệp mời - ${name || ''}`.trim(), url: l.url });
-    } catch (_) { /* người dùng đóng bảng chia sẻ: bỏ qua */ }
-  };
-
   const openTicketModal = (item) => {
     const form = {
       // Người tham dự
@@ -878,7 +870,7 @@ export default function EventRegistrations() {
 
         // style ô nhập: ô đã sửa đổi nền vàng
         const inp = (k) =>
-          `w-full border rounded-lg px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${
+          `w-full border rounded-lg px-3 py-2 md:py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${
             isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'
           }`;
         const lbl = (text, k) => (
@@ -896,7 +888,7 @@ export default function EventRegistrations() {
             )}
           </div>
         );
-        const card = 'bg-slate-50 border border-blue-100 rounded-xl p-3 sm:p-4 space-y-3';
+        const card = 'bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2.5';
         const cardTitle = (icon, text, right) => (
           <div className="flex items-center justify-between">
             <h4 className="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider m-0 flex items-center gap-1.5">
@@ -905,7 +897,7 @@ export default function EventRegistrations() {
             {right}
           </div>
         );
-        const readonlyBox = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-2 text-sm';
+        const readonlyBox = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-2 md:py-1.5 text-sm';
         // Ảnh chân dung: mặc định khóa, chỉ sửa link (tải ảnh làm ở Thư viện Media rồi dán link vào đây)
         const avatarSrc = f.Avatar_url || avatarFallback(f.Fullname, 'ff0000');
         const avatarBlock = (
@@ -932,7 +924,7 @@ export default function EventRegistrations() {
         return (
           <>
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-2 sm:p-4" onClick={closeTicketModal}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[96vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[98vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
 
               {/* Tiêu đề */}
               <div className="px-3 sm:px-6 py-3 bg-white border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
@@ -954,12 +946,12 @@ export default function EventRegistrations() {
               </div>
 
               {/* Nội dung */}
-              <div className="px-3 sm:px-6 py-3 sm:py-4 space-y-3 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
+              <div className="px-3 sm:px-6 py-3 space-y-2.5 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
 
                 {/* Thông tin hệ thống + thiệp mời */}
                 <div className={card}>
                   {cardTitle('ph-info', 'Thông tin hệ thống và thiệp mời')}
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đăng ký lúc</span>
                       <div className={readonlyBox}>{formatDateTime(item?.Registered_at)}</div>
@@ -992,15 +984,15 @@ export default function EventRegistrations() {
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Gửi lần cuối lúc</span>
                       <div className={readonlyBox}>{item?.Invite_sent_at ? formatDateTime(item.Invite_sent_at) : '-'}</div>
                     </div>
-                    <div className="col-span-2">
+                    <div className="col-span-2 md:col-span-4">
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Link thiệp mời</span>
                       {inviteLinks.length > 0 ? (
-                        <div className="flex flex-wrap gap-2 min-h-[38px] items-center">
+                        <div className="flex flex-wrap gap-2 items-center">
                           {inviteLinks.map((l, i) => (
                             <span key={i} className="inline-flex items-stretch rounded-lg border border-blue-200 bg-white overflow-hidden text-xs font-semibold">
                               <a
                                 href={l.url} target="_blank" rel="noopener noreferrer"
-                                className="px-2.5 py-2 text-blue-700 hover:bg-blue-50 flex items-center gap-1 whitespace-nowrap"
+                                className="px-2.5 py-2 md:py-1.5 text-blue-700 hover:bg-blue-50 flex items-center gap-1 whitespace-nowrap"
                                 title={l.url}
                               >
                                 {l.label} <i className="ph ph-arrow-square-out"></i>
@@ -1008,19 +1000,11 @@ export default function EventRegistrations() {
                               <button
                                 type="button" onClick={() => copyLink(l.url)}
                                 className="px-2 border-l border-blue-200 text-gray-500 hover:bg-gray-50 cursor-pointer"
-                                title="Chép link để gửi khách"
+                                title="Chép link"
                               >
                                 <i className="ph ph-copy"></i>
                               </button>
-                              {canShare && (
-                                <button
-                                  type="button" onClick={() => shareLink(l, f.Fullname)}
-                                  className="px-2 border-l border-blue-200 text-gray-500 hover:bg-gray-50 cursor-pointer"
-                                  title="Chia sẻ link"
-                                >
-                                  <i className="ph ph-share-network"></i>
-                                </button>
-                              )}
+
                             </span>
                           ))}
                         </div>
