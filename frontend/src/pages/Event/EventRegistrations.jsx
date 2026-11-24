@@ -1670,11 +1670,11 @@ export default function EventRegistrations() {
                                     className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
                                     title={`Thanh toán lúc ${formatDateTime(item.Paid_at)}`}
                                   >
-                                    Tham gia / Thanh toán
+                                    Đã thanh toán
                                   </span>
                                 ) : (
                                   <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">
-                                    Tham gia / Chưa thanh toán
+                                    Chưa thanh toán
                                   </span>
                                 )}
                                 <div className="text-[11px] font-mono text-gray-500 mt-0.5">{fmtMoney(item.Gala_fee)}</div>
