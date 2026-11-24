@@ -549,7 +549,7 @@ export default function EventRegistrations() {
   const exportCsv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const fmt = (iso) => (iso ? formatDateTime(iso) : '');
-    const header = ['Mã vé', 'Họ tên', 'SĐT', 'Email', 'Loại vé', 'Chức danh', 'Chức vụ', 'Đơn vị',
+    const header = ['Mã vé', 'Họ tên', 'SĐT', 'Email', 'Tư cách', 'Chức danh', 'Chức vụ', 'Đơn vị',
       'Dự Gala', 'Số tiền Gala', 'Thu tiền', 'Ngày thu', 'Check-in', 'Giờ check-in', 'Giờ đăng ký'];
     const rows = filteredData.map(r => [
       r.Ticket_id, r.Fullname,
@@ -609,7 +609,9 @@ export default function EventRegistrations() {
           <div className="h-3 bg-gray-100 rounded w-24"></div>
         </div>
       </td>
-      <td className="py-2 px-4"><div className="h-3.5 bg-gray-200 rounded w-20"></div></td>
+      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-12"></div></td>
+      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-10"></div></td>
+      <td className="py-2 px-3"><div className="h-3.5 bg-gray-200 rounded w-16"></div></td>
       <td className="py-2 px-4 text-center">
         <div className="h-5 bg-gray-200 rounded-full mx-auto w-[36px]"></div>
       </td>
@@ -617,7 +619,7 @@ export default function EventRegistrations() {
   );
 
   return (
-    <div className="font-sans max-w-[1200px] mx-auto h-full flex flex-col gap-4 animate-fade-in">
+    <div className="font-sans w-full h-full flex flex-col gap-4 animate-fade-in">
       
       {/* KHỐI POP-UP XÁC NHẬN HOẶC CHÀO MỪNG LED */}
       {confirmModal.isOpen && (
@@ -828,7 +830,7 @@ export default function EventRegistrations() {
                   </h4>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Loại vé</label>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">Tư cách</label>
                     <select
                       value={ticketModal.form.Attendee_type}
                       onChange={e => onTicketTypeChange(e.target.value)}
@@ -1299,9 +1301,9 @@ export default function EventRegistrations() {
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
             className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
-            title="Lọc theo loại vé"
+            title="Lọc theo tư cách"
           >
-            <option value="all">Mọi loại vé</option>
+            <option value="all">Mọi tư cách</option>
             <option value="member">Hội viên</option>
             <option value="guest">Khách</option>
           </select>
@@ -1351,16 +1353,19 @@ export default function EventRegistrations() {
         <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
-            <table className="w-full text-left border-collapse table-fixed min-w-[1300px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-4 font-bold w-[14%]">Mã số vé</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Thông tin người tham gia</th>
-                  <th className="py-2.5 px-4 font-bold w-[11%]">Chức danh</th>
-                  <th className="py-2.5 px-4 font-bold w-[15%]">Chức vụ & Đơn vị</th>
-                  <th className="py-2.5 px-4 font-bold w-[16%]">Thời gian đăng ký</th>
-                  <th className="py-2.5 px-4 font-bold w-[17%]">Vé / Gala</th>
-                  <th className="py-2.5 px-4 font-bold w-[8%] text-center">Trạng thái</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Mã số vé</th>
+                  <th className="py-2.5 px-3 font-bold w-[15%]">Người tham gia</th>
+                  <th className="py-2.5 px-3 font-bold w-[9%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
+                  <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
+                  <th className="py-2.5 px-3 font-bold w-[9%]">Dự Gala</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Thanh toán</th>
+                  <th className="py-2.5 px-3 font-bold w-[7%] text-center">Check-in</th>
+                  <th className="py-2.5 px-2 font-bold w-[3%]"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
@@ -1381,16 +1386,19 @@ export default function EventRegistrations() {
           </div>
         ) : (
           <div className="overflow-x-auto border border-gray-200 rounded-lg">
-            <table className="w-full text-left border-collapse table-fixed min-w-[1300px]">
+            <table className="w-full text-left border-collapse table-fixed min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
-                  <th className="py-2.5 px-4 font-bold w-[14%]">Mã số vé</th>
-                  <th className="py-2.5 px-4 font-bold w-[19%]">Thông tin người tham gia</th>
-                  <th className="py-2.5 px-4 font-bold w-[11%]">Chức danh</th>
-                  <th className="py-2.5 px-4 font-bold w-[15%]">Chức vụ & Đơn vị</th>
-                  <th className="py-2.5 px-4 font-bold w-[16%]">Thời gian đăng ký</th>
-                  <th className="py-2.5 px-4 font-bold w-[17%]">Vé / Gala</th>
-                  <th className="py-2.5 px-4 font-bold w-[8%] text-center">Trạng thái</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Mã số vé</th>
+                  <th className="py-2.5 px-3 font-bold w-[15%]">Người tham gia</th>
+                  <th className="py-2.5 px-3 font-bold w-[9%]">Chức danh</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Chức vụ & Đơn vị</th>
+                  <th className="py-2.5 px-3 font-bold w-[16%]">Thời gian</th>
+                  <th className="py-2.5 px-3 font-bold w-[8%]">Tư cách</th>
+                  <th className="py-2.5 px-3 font-bold w-[9%]">Dự Gala</th>
+                  <th className="py-2.5 px-3 font-bold w-[11%]">Thanh toán</th>
+                  <th className="py-2.5 px-3 font-bold w-[7%] text-center">Check-in</th>
+                  <th className="py-2.5 px-2 font-bold w-[3%]"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm text-gray-700">
@@ -1460,11 +1468,11 @@ export default function EventRegistrations() {
                           <td className="py-2 px-4 text-xs font-semibold text-gray-500">
                             <div className="flex flex-col gap-1.5">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase w-16 shrink-0">Đăng ký:</span>
+                                <span className="text-[10px] font-bold text-gray-400 uppercase w-14 shrink-0">Đăng ký:</span>
                                 <span className="text-gray-700 font-mono whitespace-nowrap">{formatDateTime(item.Registered_at)}</span>
                               </div>
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase w-16 shrink-0">Check-in:</span>
+                                <span className="text-[10px] font-bold text-gray-400 uppercase w-14 shrink-0">Check-in:</span>
                                 <span className={`font-mono whitespace-nowrap ${isTicketCheckedIn ? 'text-[#1e3a8a] font-bold' : 'text-gray-400'}`}>
                                   {item.Checked_in_at ? formatDateTime(item.Checked_in_at) : '-'}
                                 </span>
@@ -1472,43 +1480,60 @@ export default function EventRegistrations() {
                             </div>
                           </td>
 
-                          <td className="py-2 px-4">
-                            <div className="flex items-center gap-2">
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-gray-600">{TYPE_LABEL[item.Attendee_type] || '—'}</div>
-                                {item.Attend_gala ? (
-                                  <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                    <span className="text-[12px] font-mono font-bold text-gray-800">{fmtMoney(item.Gala_fee)}</span>
-                                    {item.Paid_at ? (
-                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap" title={`Thu lúc ${formatDateTime(item.Paid_at)}`}>Đã thu</span>
-                                    ) : can('ticket.pay') ? (
+                          <td className="py-2 px-3">
+                            {item.Attendee_type ? (
+                              <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${
+                                item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-100 text-gray-600'
+                              }`}>
+                                {TYPE_LABEL[item.Attendee_type]}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-2 px-3">
+                            {item.Attend_gala ? (
+                              <>
+                                <div className="text-[12px] font-bold text-green-700">Có</div>
+                                <div className="text-[11px] font-mono text-gray-500">{fmtMoney(item.Gala_fee)}</div>
+                              </>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-2 px-3">
+                            {item.Attend_gala ? (
+                              <div className="flex items-center gap-1.5">
+                                {item.Paid_at ? (
+                                  <span
+                                    className="text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
+                                    title={`Thanh toán lúc ${formatDateTime(item.Paid_at)}`}
+                                  >
+                                    Đã thanh toán
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">
+                                      Chưa thanh toán
+                                    </span>
+                                    {can('ticket.pay') && (
                                       <button
                                         type="button"
                                         onClick={() => handleQuickPaid(item)}
-                                        className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 hover:bg-green-600 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
-                                        title="Bấm khi đã nhận chuyển khoản"
+                                        className="shrink-0 flex items-center justify-center w-[22px] h-[22px] rounded-full border border-gray-300 text-gray-400 hover:bg-green-600 hover:border-green-600 hover:text-white transition-colors cursor-pointer"
+                                        title="Ghi nhận đã nhận chuyển khoản"
                                       >
-                                        Chưa thu · Thu
+                                        <i className="ph ph-check text-xs"></i>
                                       </button>
-                                    ) : (
-                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">Chưa thu</span>
                                     )}
-                                  </div>
-                                ) : (
-                                  <div className="text-[11px] text-gray-400 mt-0.5">Không dự Gala</div>
+                                  </>
                                 )}
                               </div>
-                              {can('ticket.pay', 'ticket.edit') && (
-                                <button
-                                  type="button"
-                                  onClick={() => openTicketModal(item)}
-                                  className="shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded border border-transparent text-gray-400 hover:border-[#1e3a8a] hover:text-[#1e3a8a] transition-colors cursor-pointer"
-                                  title="Sửa thông tin người tham dự / vé / thanh toán"
-                                >
-                                  <i className="ph ph-pencil-simple text-sm"></i>
-                                </button>
-                              )}
-                            </div>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
                           </td>
 
                           <td className="py-2 px-4 text-center">
@@ -1536,11 +1561,24 @@ export default function EventRegistrations() {
                               )}
                             </div>
                           </td>
+
+                          <td className="py-2 px-2 text-center">
+                            {can('ticket.pay', 'ticket.edit') && (
+                              <button
+                                type="button"
+                                onClick={() => openTicketModal(item)}
+                                className="inline-flex items-center justify-center w-[26px] h-[26px] rounded border border-transparent text-gray-400 hover:border-[#1e3a8a] hover:text-[#1e3a8a] transition-colors cursor-pointer"
+                                title="Sửa thông tin người tham dự / vé / thanh toán"
+                              >
+                                <i className="ph ph-pencil-simple text-sm"></i>
+                              </button>
+                            )}
+                          </td>
                         </tr>
 
                         {isExpanded && (
                           <tr className="bg-gray-50/50">
-                            <td colSpan="7" className="py-3 px-4 pt-0">
+                            <td colSpan="10" className="py-3 px-4 pt-0">
                               <div className="flex flex-col gap-2 p-3 bg-white border border-gray-200 rounded-lg shadow-sm text-xs animate-fade-in ml-[16%] lg:ml-[16%]">
                                 <div className="flex items-center gap-8">
                                   <div className="flex items-center gap-2">
@@ -1568,7 +1606,7 @@ export default function EventRegistrations() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan="7" className="p-10 text-center text-gray-500 bg-white">
+                    <td colSpan="10" className="p-10 text-center text-gray-500 bg-white">
                       <div className="flex flex-col items-center justify-center">
                         <i className="ph ph-magnifying-glass text-3xl mb-2 text-gray-300"></i>
                         <p>Không tìm thấy kết quả nào phù hợp với bộ lọc tìm kiếm cục bộ.</p>
