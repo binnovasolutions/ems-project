@@ -142,6 +142,7 @@ class EventCmsService {
         Paid_at: t.Paid_at || null,
         Invite_status: t.Invite_status || 'todo',
         Invite_sent_at: t.Invite_sent_at || null,
+        Invite_links: Array.isArray(t.Invite_links) ? t.Invite_links : [],
 
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
@@ -232,6 +233,7 @@ class EventCmsService {
         Paid_at: t.Paid_at || null,
         Invite_status: t.Invite_status || 'todo',
         Invite_sent_at: t.Invite_sent_at || null,
+        Invite_links: Array.isArray(t.Invite_links) ? t.Invite_links : [],
         participant_record_id: p.id || null,
         Fullname: p.Fullname || null,
         Alt_name: p.Alt_name || null,

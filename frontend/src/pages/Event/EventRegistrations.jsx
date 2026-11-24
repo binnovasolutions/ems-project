@@ -16,6 +16,16 @@ const AVAILABLE_GATES = [
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 // Trạng thái thiệp mời: chỉ todo / pending sửa được, còn lại do luồng gửi mail ghi (chỉ xem)
+// Link thiệp mời do n8n ghi: [{type:'image'|'video'|..., url}] (chấp nhận cả chuỗi trơn); chỉ nhận http(s) để an toàn
+const INVITE_LINK_LABEL = { image: 'Ảnh', video: 'Video' };
+const parseInviteLinks = (raw) => (Array.isArray(raw) ? raw : [])
+  .map((l, i) => {
+    const url = typeof l === 'string' ? l : l?.url;
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
+    const type = typeof l === 'string' ? '' : (l?.type || '');
+    return { url, label: INVITE_LINK_LABEL[type] || (type ? String(type) : `Liên kết ${i + 1}`) };
+  })
+  .filter(Boolean);
 const INVITE_LABEL = { todo: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Hủy gửi' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 
@@ -435,6 +445,24 @@ export default function EventRegistrations() {
   const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
   const TICKET_FIELDS = ['Attendee_type', 'Attend_gala', 'Gala_fee', 'Paid'];
 
+  const copyLink = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    }
+    showToast('Đã chép link thiệp mời', 'success');
+  };
+
+  // Chia sẻ link (điện thoại: mở bảng chia sẻ Zalo/Messenger...), chỉ hiện nút khi trình duyệt hỗ trợ
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const shareLink = async (l, name) => {
+    try {
+      await navigator.share({ title: `Thiệp mời - ${name || ''}`.trim(), url: l.url });
+    } catch (_) { /* người dùng đóng bảng chia sẻ: bỏ qua */ }
+  };
+
   const openTicketModal = (item) => {
     const form = {
       // Người tham dự
@@ -681,6 +709,11 @@ export default function EventRegistrations() {
               {TYPE_LABEL[item.Attendee_type]}
             </span>
           )}
+          {parseInviteLinks(item.Invite_links).length > 0 && (
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-green-50 text-green-700 whitespace-nowrap flex items-center gap-1">
+              <i className="ph ph-envelope-simple-open"></i> Có thiệp
+            </span>
+          )}
           {item.Attend_gala ? (
             <>
               <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${item.Paid_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
@@ -887,6 +920,7 @@ export default function EventRegistrations() {
           </div>
         );
         const invOrig = ticketModal.orig.Invite_status;
+        const inviteLinks = parseInviteLinks(item?.Invite_links);
         const invOptions = ['todo', 'pending', ...(['todo', 'pending'].includes(invOrig) ? [] : [invOrig])];
         const sectionRestore = (keys) => keys.some(isChanged) && (
           <button type="button" onClick={() => restoreFields(keys)}
@@ -925,7 +959,7 @@ export default function EventRegistrations() {
                 {/* Thông tin hệ thống + thiệp mời */}
                 <div className={card}>
                   {cardTitle('ph-info', 'Thông tin hệ thống và thiệp mời')}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Đăng ký lúc</span>
                       <div className={readonlyBox}>{formatDateTime(item?.Registered_at)}</div>
@@ -957,6 +991,42 @@ export default function EventRegistrations() {
                     <div>
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Gửi lần cuối lúc</span>
                       <div className={readonlyBox}>{item?.Invite_sent_at ? formatDateTime(item.Invite_sent_at) : '-'}</div>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Link thiệp mời</span>
+                      {inviteLinks.length > 0 ? (
+                        <div className="flex flex-wrap gap-2 min-h-[38px] items-center">
+                          {inviteLinks.map((l, i) => (
+                            <span key={i} className="inline-flex items-stretch rounded-lg border border-blue-200 bg-white overflow-hidden text-xs font-semibold">
+                              <a
+                                href={l.url} target="_blank" rel="noopener noreferrer"
+                                className="px-2.5 py-2 text-blue-700 hover:bg-blue-50 flex items-center gap-1 whitespace-nowrap"
+                                title={l.url}
+                              >
+                                {l.label} <i className="ph ph-arrow-square-out"></i>
+                              </a>
+                              <button
+                                type="button" onClick={() => copyLink(l.url)}
+                                className="px-2 border-l border-blue-200 text-gray-500 hover:bg-gray-50 cursor-pointer"
+                                title="Chép link để gửi khách"
+                              >
+                                <i className="ph ph-copy"></i>
+                              </button>
+                              {canShare && (
+                                <button
+                                  type="button" onClick={() => shareLink(l, f.Fullname)}
+                                  className="px-2 border-l border-blue-200 text-gray-500 hover:bg-gray-50 cursor-pointer"
+                                  title="Chia sẻ link"
+                                >
+                                  <i className="ph ph-share-network"></i>
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className={readonlyBox}>-</div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1701,6 +1771,9 @@ export default function EventRegistrations() {
                               <div className="flex-1 truncate">
                                 <div className="flex items-center gap-2">
                                   <span className="font-bold text-gray-800 text-[13px] tracking-tight truncate">{item.Fullname || '-'}</span>
+                                  {parseInviteLinks(item.Invite_links).length > 0 && (
+                                    <i className="ph ph-envelope-simple-open text-green-600 text-sm shrink-0" title="Đã có link thiệp mời"></i>
+                                  )}
 
                                   {(item.Phone || item.Email || item.Note) && (
                                     <button
