@@ -211,13 +211,30 @@ export default function EventLedScreen() {
           {/* Avatar đại biểu */}
           <div className="mb-6 md:mb-8 lg:mb-10 relative flex-shrink-0 p-[3px] rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-amber-600 shadow-[0_0_30px_5px_rgba(234,179,8,0.4)]">
             <div className="absolute inset-[-6px] border-[2px] border-yellow-500/30 rounded-full animate-pulse"></div>
+            {/* Thứ tự ảnh: ảnh người đến -> logo BTC (Event_logo) -> chữ cái đầu. Logo dùng object-contain + đệm để không bị cắt. */}
             <img
-              src={currentGuest.avatar || avatarFallback(currentGuest.name, '990000')}
+              key={`${currentGuest.name}|${currentGuest.avatar}`}
+              src={currentGuest.avatar || currentGuest.event_logo || avatarFallback(currentGuest.name, '990000')}
               alt="avatar"
-              className="w-48 h-48 md:w-64 md:h-64 lg:w-[30vh] lg:h-[30vh] rounded-full object-cover border-[3px] md:border-[4px] border-white/90 relative z-10 bg-white"
+              className={`w-48 h-48 md:w-64 md:h-64 lg:w-[30vh] lg:h-[30vh] rounded-full border-[3px] md:border-[4px] border-white/90 relative z-10 bg-white ${
+                !currentGuest.avatar && currentGuest.event_logo ? 'object-contain p-4 md:p-6' : 'object-cover'
+              }`}
               onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = avatarFallback(currentGuest.name, '990000');
+                const img = e.target;
+                const failed = img.getAttribute('src') || '';
+                const logo = currentGuest.event_logo;
+                if (failed.startsWith('https://ui-avatars.com')) return; // chữ cái cũng lỗi: hết phương án
+                if (logo && failed !== logo) {
+                  // ảnh người đến lỗi -> thử logo BTC
+                  img.classList.replace('object-cover', 'object-contain');
+                  img.classList.add('p-4', 'md:p-6');
+                  img.src = logo;
+                  return;
+                }
+                // logo lỗi (hoặc không có logo) -> chữ cái đầu
+                img.classList.remove('object-contain', 'p-4', 'md:p-6');
+                img.classList.add('object-cover');
+                img.src = avatarFallback(currentGuest.name, '990000');
               }}
             />
           </div>

@@ -37,6 +37,7 @@ export default function EventCreate() {
     Content: '',
     Img_url: '',
     Event_background: '',
+    Event_logo: '',
     Event_intro_audio: '',
     Target_audience: '',
     Priority: 1,
@@ -126,6 +127,13 @@ export default function EventCreate() {
     });
   };
 
+  const handleSelectLogo = () => {
+    openMedia((url) => {
+      setEvent({ ...event, Event_logo: url });
+      showToast("Đã chọn logo BTC", "success");
+    });
+  };
+
   // Hàm chọn nhạc hiệu
   const handleSelectIntroAudio = () => {
     openMedia((url) => {
@@ -179,14 +187,14 @@ export default function EventCreate() {
           {/* CỘT TRÁI: CHI TIẾT CHÍNH (6/10) */}
           <div className="col-span-1 lg:col-span-6 flex flex-col gap-5">
             
-            {/* Lưới chia làm 2 khối ảnh nằm ngang hàng */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Lưới chia làm 3 khối ảnh nằm ngang hàng (banner, nền, logo BTC) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               
               {/* Khối quản lý Banner */}
               <div className="flex flex-col gap-2.5 bg-gray-50 p-4 border border-gray-200 rounded-lg justify-between">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Ảnh Banner sự kiện <span className="text-xs text-gray-400 font-normal">(Tỉ lệ 16:9)</span> <span className="text-red-500">*</span>
+                    Ảnh Banner sự kiện <span className="text-red-500">*</span><span className="block text-xs text-gray-400 font-normal">(Tỉ lệ 16:9)</span>
                   </label>
                   <div className="relative group aspect-video rounded-lg overflow-hidden border border-gray-300 shadow-sm bg-white w-full">
                     {event.Img_url ? (
@@ -208,7 +216,7 @@ export default function EventCreate() {
               <div className="flex flex-col gap-2.5 bg-gray-50 p-4 border border-gray-200 rounded-lg justify-between">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">
-                    Ảnh / Video nền sự kiện <span className="text-xs text-gray-400 font-normal">(Tùy chọn)</span>
+                    Ảnh / Video nền sự kiện <span className="block text-xs text-gray-400 font-normal">(Tùy chọn)</span>
                   </label>
                   <div className="relative group aspect-video rounded-lg overflow-hidden border border-gray-300 shadow-sm bg-white w-full">
                     {event.Event_background ? (
@@ -226,6 +234,33 @@ export default function EventCreate() {
                 </div>
                 
                 <button type="button" onClick={handleSelectBackground} className="w-full mt-2 bg-white border border-gray-300 px-3 py-2 rounded-md text-xs text-gray-700 hover:bg-gray-100 active:scale-95 transition-all shadow-sm font-semibold flex items-center justify-center gap-1.5">
+                  <i className="ph ph-camera"></i> Chọn từ thư viện
+                </button>
+              </div>
+
+              {/* Khối quản lý Logo BTC */}
+              <div className="flex flex-col gap-2.5 bg-gray-50 p-4 border border-gray-200 rounded-lg justify-between">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                    Logo BTC <span className="block text-xs text-gray-400 font-normal">(Ảnh thay thế avatar khách)</span>
+                  </label>
+                  <div className="relative group aspect-video rounded-lg overflow-hidden border border-gray-300 shadow-sm bg-white w-full">
+                    {event.Event_logo ? (
+                      <>
+                        <img src={event.Event_logo} alt="logo BTC" className="w-full h-full object-contain p-2" />
+                        <button type="button" onClick={() => setEvent({ ...event, Event_logo: '' })} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-500 rounded shadow-sm w-6 h-6 flex items-center justify-center hover:bg-white hover:text-red-600 z-10" title="Bỏ logo">
+                          <i className="ph ph-x text-sm"></i>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="w-full h-full bg-white flex items-center justify-center text-gray-400 border border-gray-200 shadow-inner">
+                        <i className="ph ph-image text-3xl opacity-40"></i>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <button type="button" onClick={handleSelectLogo} className="w-full mt-2 bg-white border border-gray-300 px-3 py-2 rounded-md text-xs text-gray-700 hover:bg-gray-100 active:scale-95 transition-all shadow-sm font-semibold flex items-center justify-center gap-1.5">
                   <i className="ph ph-camera"></i> Chọn từ thư viện
                 </button>
               </div>

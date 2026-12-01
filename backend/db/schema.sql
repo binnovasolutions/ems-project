@@ -39,6 +39,7 @@ create table event (
   "Content"           text,
   "Img_url"           text,
   "Event_background"  text,
+  "Event_logo"        text,   -- logo BTC: ảnh thay thế trên màn LED khi người đến không có ảnh
   "Event_intro_audio" text,
   "Target_audience"   text,
   "Priority"          int default 1,

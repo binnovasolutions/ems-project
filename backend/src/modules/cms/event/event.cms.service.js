@@ -34,7 +34,7 @@ class EventCmsService {
   async getDetail(id) {
     const { data, error } = await supabase
       .from('event')
-      .select('id, Event_id, Title, Description, Content, Img_url, Event_background, Event_intro_audio, Target_audience, Priority, Start_time, End_time, Deadline_time, Status_event, Doc_private, Enable_doc, Event_feedback, Event_active, Created_at, Last_update')
+      .select('id, Event_id, Title, Description, Content, Img_url, Event_background, Event_logo, Event_intro_audio, Target_audience, Priority, Start_time, End_time, Deadline_time, Status_event, Doc_private, Enable_doc, Event_feedback, Event_active, Created_at, Last_update')
       .eq('id', id)
       .single();
 
@@ -51,6 +51,7 @@ class EventCmsService {
         Content: payload.Content,
         Img_url: payload.Img_url,
         Event_background: payload.Event_background || null,
+        Event_logo: payload.Event_logo || null,
         Event_intro_audio: payload.Event_intro_audio || null,
         Target_audience: payload.Target_audience,
         Priority: payload.Priority || 1,
@@ -79,6 +80,7 @@ class EventCmsService {
         Content: payload.Content,
         Img_url: payload.Img_url,
         Event_background: payload.Event_background || null,
+        Event_logo: payload.Event_logo || null,
         Event_intro_audio: payload.Event_intro_audio || null,
         Target_audience: payload.Target_audience,
         Priority: payload.Priority,
@@ -473,20 +475,25 @@ class EventCmsService {
   // NHÓM 3: MÀN HÌNH LED (Bảng led_display)
   // ==========================================
   async updateLedScreen(payloadBody) {
-    // Chào nhanh (không qua vé) chỉ gửi tên + event_id: tự lấy tên sự kiện, ảnh nền, nhạc hiệu từ bảng event
-    if (payloadBody.event_id && payloadBody.Title === undefined) {
+    // Luôn đọc sự kiện từ DB theo event_id: logo BTC (ảnh thay thế khi người đến không có ảnh) lấy ở đây cho mọi luồng gọi.
+    // Chào nhanh (không qua vé) chỉ gửi tên + event_id nên còn lấy thêm tên sự kiện, ảnh nền, nhạc hiệu.
+    let eventLogo = '';
+    if (payloadBody.event_id) {
       const { data: ev } = await supabase
         .from('event')
-        .select('Title, Event_background, Event_intro_audio')
+        .select('Title, Event_background, Event_logo, Event_intro_audio')
         .eq('Event_id', payloadBody.event_id)
         .maybeSingle();
       if (ev) {
-        payloadBody = {
-          ...payloadBody,
-          Title: ev.Title,
-          Event_background: ev.Event_background,
-          Event_intro_audio: ev.Event_intro_audio
-        };
+        eventLogo = ev.Event_logo || '';
+        if (payloadBody.Title === undefined) {
+          payloadBody = {
+            ...payloadBody,
+            Title: ev.Title,
+            Event_background: ev.Event_background,
+            Event_intro_audio: ev.Event_intro_audio
+          };
+        }
       }
     }
 
@@ -513,6 +520,7 @@ class EventCmsService {
       position: payloadBody.Position || '',
       event_title: payloadBody.Title || '',
       event_background: payloadBody.Event_background || '',
+      event_logo: eventLogo,
 
       intro_url: payloadBody.Event_intro_audio || '',
       sound_welcome: mp3Url || ''
