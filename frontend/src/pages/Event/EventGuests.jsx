@@ -28,8 +28,8 @@ const ALL_KEYS = [...PERSON_KEYS, ...TICKET_KEYS];
 const INVITE_LABEL = { todo: 'Chưa gửi', queued: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Tạm giữ' };
 const INVITE_STYLE = {
   todo: 'bg-gray-100 text-gray-600',
-  queued: 'bg-blue-100 text-blue-700',
-  doing: 'bg-amber-100 text-amber-700',
+  queued: 'bg-amber-100 text-amber-700',
+  doing: 'bg-blue-100 text-blue-700',
   done: 'bg-green-100 text-green-700',
   error: 'bg-red-100 text-red-700',
   pending: 'bg-slate-200 text-slate-600'
@@ -427,43 +427,46 @@ export default function EventGuests() {
   };
 
   // ---------- hiển thị từng phần ----------
-  // Thanh toán: một nút duy nhất. Chưa thanh toán = nút đỏ "Xác nhận thanh toán"; đã thanh toán = nút xanh "Đã thanh toán"
-  // (bấm lại sẽ hỏi xác nhận chưa thanh toán).
-  const PayCell = ({ item }) => {
+  // Thanh toán: một nút duy nhất. Chưa thanh toán = nút đỏ "Thanh toán"; đã thanh toán = nút xanh "Đã thanh toán"
+  // (bấm lại sẽ hỏi xác nhận chưa thanh toán). inline = giờ thanh toán nằm cùng hàng với nút (cửa sổ chi tiết, để không nhảy).
+  const PayCell = ({ item, inline = false }) => {
     const s = payState(item);
     if (s === 'none') return <span className="text-[13px] text-gray-400">Không dự Gala</span>;
     if (s === 'free') return <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700">Miễn phí</span>;
     if (s === 'paid') {
       return (
-        <div className="flex flex-col gap-0.5 items-start">
+        <div className={inline ? 'flex flex-row items-center gap-3' : 'flex flex-col gap-0.5 items-start'}>
           {canPay ? (
-            <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className="px-2.5 py-1 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 active:scale-95 disabled:opacity-40">Đã thanh toán</button>
+            <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className="px-2.5 py-1 rounded bg-green-600 text-white text-[13px] font-bold whitespace-nowrap hover:bg-green-700 active:scale-95 disabled:opacity-40">Đã thanh toán</button>
           ) : (
-            <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700">Đã thanh toán</span>
+            <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">Đã thanh toán</span>
           )}
-          <span className="text-[12px] text-gray-400">{fmtTime(item.Paid_at)}</span>
+          <span className="text-[12px] text-gray-400 whitespace-nowrap">{fmtTime(item.Paid_at)}</span>
         </div>
       );
     }
     return canPay ? (
-      <button type="button" onClick={() => setPaid(item, true, true)} disabled={saving} className="px-2.5 py-1 rounded bg-red-600 text-white text-[13px] font-bold leading-tight text-left hover:bg-red-700 active:scale-95 disabled:opacity-40">Xác nhận thanh toán</button>
+      <button type="button" onClick={() => setPaid(item, true, true)} disabled={saving} className="px-2.5 py-1 rounded bg-red-600 text-white text-[13px] font-bold whitespace-nowrap hover:bg-red-700 active:scale-95 disabled:opacity-40">Thanh toán</button>
     ) : (
-      <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700">Chưa thanh toán</span>
+      <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 whitespace-nowrap">Chưa thanh toán</span>
     );
   };
 
+  // Thiệp mời: chưa gửi thì chỉ hiện nút "Gửi thiệp" (không hiện nhãn); bấm thì thành "Chờ gửi" (vàng);
+  // khi luồng gửi chạy xong thì thành "Đã gửi" (xanh lá).
   const InviteCell = ({ item }) => {
     const st = item.Invite_status || 'todo';
     const noEmail = !text(item.Email);
+    const showBadge = !(st === 'todo' && canInvite);
     return (
       <div className="flex flex-col gap-1">
-        <span className={`inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>
+        {showBadge && <span className={`inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>}
         {st === 'done' && item.Invite_sent_at && <span className="text-[12px] text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
         {canInvite && (st === 'todo' || st === 'error') && (
           noEmail
             ? <span className="text-[12.5px] text-red-500">Thiếu email</span>
             : (
-              <button type="button" onClick={() => queueOne(item)} disabled={saving} className="w-fit px-2.5 py-1 rounded bg-[#1e3a8a] text-white text-[13px] font-bold hover:bg-[#172554] active:scale-95 disabled:opacity-40">
+              <button type="button" onClick={() => queueOne(item)} disabled={saving} className="w-fit px-2.5 py-1 rounded bg-[#1e3a8a] text-white text-[13px] font-bold whitespace-nowrap hover:bg-[#172554] active:scale-95 disabled:opacity-40">
                 {st === 'error' ? 'Gửi lại' : 'Gửi thiệp'}
               </button>
             )
@@ -720,7 +723,6 @@ export default function EventGuests() {
           <div className="px-4 sm:px-5 py-2.5 border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-base font-extrabold text-gray-800 m-0 flex items-center gap-2 font-mono truncate"><i className="ph ph-ticket text-blue-600"></i> {item.Ticket_id}</h3>
-              <p className="text-xs text-gray-500 m-0 truncate">{item.Fullname}</p>
             </div>
             {isDirty
               ? <span className="shrink-0 text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">Đã sửa {changedKeys.length} mục</span>
@@ -730,11 +732,10 @@ export default function EventGuests() {
           <div className="px-4 sm:px-5 py-3 space-y-2.5 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
             <div className={card}>
               {cardTitle('ph-info', 'Thông tin hệ thống')}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
                 <div>{plainLbl('Check-in lúc')}<div className={ro}>{live.Checked_in_at ? fmtTime(live.Checked_in_at) : 'Chưa check-in'}</div></div>
                 <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
-                <div>{plainLbl('Thanh toán lúc')}<div className={ro}>{payState(live) === 'paid' ? fmtTime(live.Paid_at) : '-'}</div></div>
               </div>
             </div>
 
@@ -825,9 +826,10 @@ export default function EventGuests() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3 pt-1">
+              {/* Chiều cao cố định, giờ thanh toán cùng hàng với nút: đổi trạng thái thanh toán không làm cửa sổ nhảy */}
+              <div className="flex items-center justify-between gap-3 min-h-[2.25rem]">
                 <span className="text-[11.5px] font-bold uppercase tracking-wide text-gray-500">Thanh toán</span>
-                <PayCell item={live} />
+                <PayCell item={live} inline />
               </div>
             </div>
           </div>
