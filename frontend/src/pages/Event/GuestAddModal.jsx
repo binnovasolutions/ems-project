@@ -33,6 +33,8 @@ const problemOf = (r) => {
   const email = String(r.Email).trim();
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'Email chưa hợp lệ';
   if (r.Attend_gala && r.Gala_fee !== '' && !(Number.isInteger(Number(r.Gala_fee)) && Number(r.Gala_fee) >= 0)) return 'Số tiền Gala chưa hợp lệ';
+  // Dự Gala mà chưa chọn tư cách và chưa nhập số tiền thì không có giá mặc định (sẽ thành "không thu" ngầm)
+  if (r.Attend_gala && r.Gala_fee === '' && !r.Attendee_type) return 'Dự Gala: chọn tư cách hoặc nhập số tiền (0 = không thu)';
   const link = String(r.Avatar_url).trim();
   if (link) {
     if (!/^https:\/\//i.test(link)) return 'Link ảnh phải bắt đầu bằng https://';
@@ -49,6 +51,7 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
   const [serverErrors, setServerErrors] = useState({}); // { rowId: message }
   const [dupBox, setDupBox] = useState(null); // { items: [{ rowNo, name, phone, with }] }
   const [topError, setTopError] = useState('');
+  const [closeAsk, setCloseAsk] = useState(false); // hỏi lại khi đóng mà còn dòng đang nhập dở
   const timers = useRef({});
   const mounted = useRef(true);
   useEffect(() => {
@@ -86,6 +89,19 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
   const setLink = (id, url, delay) => { patchRow(id, { Avatar_url: url }); runImageCheck(id, url, delay); };
 
   const filled = rows.filter(r => !isBlank(r));
+
+  // Đóng pop-up (nền, X, Hủy, Esc): còn dòng đang nhập thì hỏi lại để khỏi mất
+  const requestClose = () => {
+    if (saving) return;
+    if (filled.length === 0) { onClose(); return; }
+    setCloseAsk(true);
+  };
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !dupBox && !closeAsk) requestClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const problems = filled.map(r => ({ r, p: problemOf(r) }));
   const checking = filled.some(r => r.img?.status === 'checking');
   const hasProblem = problems.some(x => x.p && x.p !== 'Đang kiểm tra ảnh…');
@@ -137,14 +153,14 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
   const rowNote = (r) => (showErrors ? (serverErrors[r._id] || problemOf(r)) : (serverErrors[r._id] || null));
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-2 sm:p-4" onClick={() => !saving && onClose()}>
+    <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-2 sm:p-4" onClick={requestClose}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[1500px] max-h-[94dvh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
         <div className="px-4 sm:px-5 py-3 border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-base font-extrabold text-gray-800 m-0 flex items-center gap-2"><i className="ph ph-user-plus text-green-600 text-lg"></i> Thêm khách</h3>
             <p className="text-xs text-gray-500 m-0">Mỗi dòng một khách, mã vé tự tạo. Dòng để trống sẽ bị bỏ qua. Link ảnh phải hiển thị được mới lưu.</p>
           </div>
-          <button type="button" onClick={() => !saving && onClose()} aria-label="Đóng" className="text-gray-400 hover:text-gray-700"><i className="ph ph-x text-2xl"></i></button>
+          <button type="button" onClick={requestClose} aria-label="Đóng" className="text-gray-400 hover:text-gray-700"><i className="ph ph-x text-2xl"></i></button>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto bg-white">
@@ -229,7 +245,7 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
             {topError && <span className="text-[13px] font-semibold text-red-600">{topError}</span>}
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => !saving && onClose()} disabled={saving} className="h-9 px-4 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100">Hủy</button>
+            <button type="button" onClick={requestClose} disabled={saving} className="h-9 px-4 rounded text-sm font-semibold text-gray-600 hover:bg-gray-100">Hủy</button>
             <button type="button" onClick={() => save(false)} disabled={saving || filled.length === 0} className={`h-9 px-5 rounded text-sm font-bold text-white disabled:opacity-40 ${canSave ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-500 hover:bg-slate-600'}`}>
               {saving ? 'Đang lưu...' : checking ? 'Đang kiểm tra ảnh…' : filled.length ? `Lưu ${filled.length} khách` : 'Lưu'}
             </button>
@@ -253,6 +269,24 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
             <div className="flex justify-end gap-2 mt-5">
               <button type="button" onClick={() => setDupBox(null)} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Quay lại sửa</button>
               <button type="button" onClick={() => { setDupBox(null); save(true); }} className="px-4 py-2 rounded-lg text-sm font-bold text-white bg-[#1e3a8a] hover:bg-[#172554]">Vẫn thêm</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {closeAsk && (
+        <div className="fixed inset-0 z-[95] bg-black/60 flex items-center justify-center p-4" onClick={e => { e.stopPropagation(); setCloseAsk(false); }}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center"><i className="ph ph-warning text-xl"></i></div>
+              <div>
+                <h4 className="text-base font-bold text-gray-800 m-0">Bỏ danh sách đang nhập?</h4>
+                <p className="text-sm text-gray-600 m-0 mt-1 leading-relaxed">Có {filled.length} khách chưa lưu. Đóng cửa sổ sẽ mất các dòng này.</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button type="button" onClick={() => setCloseAsk(false)} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Tiếp tục nhập</button>
+              <button type="button" onClick={() => { setCloseAsk(false); onClose(); }} className="px-4 py-2 rounded-lg text-sm font-bold text-white bg-red-600 hover:bg-red-700">Bỏ và đóng</button>
             </div>
           </div>
         </div>

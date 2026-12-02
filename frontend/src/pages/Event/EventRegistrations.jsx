@@ -5,6 +5,7 @@ import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
+import GuestAddModal from './GuestAddModal';
 
 const AVAILABLE_GATES = [
   { id: 'gate1', label: 'Cổng 1' },
@@ -28,9 +29,6 @@ const parseInviteLinks = (raw) => (Array.isArray(raw) ? raw : [])
   .filter(Boolean);
 const INVITE_LABEL = { todo: 'Chưa gửi', queued: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Tạm giữ' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
-
-let addRowIdCounter = 0;
-const nextAddRowId = () => `row-${Date.now()}-${++addRowIdCounter}`;
 
 export default function EventRegistrations() {
   const { id } = useParams();
@@ -78,30 +76,7 @@ export default function EventRegistrations() {
   const [avatarUnlocked, setAvatarUnlocked] = useState(false);   // ảnh chân dung mặc định khóa
   const [avatarConfirmOpen, setAvatarConfirmOpen] = useState(false);
 
-  // STATE QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần)
-  const emptyAddRow = () => ({
-    _id: nextAddRowId(),
-    Fullname: '', Alt_name: '', Role: '',
-    Position: '', Company: '', Gender: '',
-    Email: '', Phone: '', Note: '', Keyword: [], Avatar_url: ''
-  });
-  // Dòng coi là "trống hoàn toàn" (chưa ai đụng vào) thì bỏ qua, không báo lỗi thiếu Họ tên
-  // (kwDraft: phần Từ khóa đang gõ dở, chưa bấm dấu phẩy/Enter để chốt thành tag)
-  const isAddRowBlank = (row, kwDraft = '') =>
-    !row.Fullname.trim() && !row.Alt_name.trim() && !row.Role.trim() &&
-    !row.Position.trim() && !row.Company.trim() && !row.Gender &&
-    !row.Email.trim() && !row.Phone.trim() && !row.Note.trim() &&
-    row.Keyword.length === 0 && !kwDraft.trim() && !row.Avatar_url.trim();
-
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [addRows, setAddRows] = useState([emptyAddRow()]);
-  const [expandedAddRows, setExpandedAddRows] = useState({});
-  const [keywordDraft, setKeywordDraft] = useState({}); // { [rowId]: "đang gõ dở..." }
-  const [isAdding, setIsAdding] = useState(false);
-
-  const invalidAddRows = addRows.filter(r => !isAddRowBlank(r, keywordDraft[r._id]) && !r.Fullname.trim());
-  const validAddCount = addRows.filter(r => r.Fullname.trim()).length;
-  const canSubmitAdd = validAddCount > 0 && invalidAddRows.length === 0;
 
   const showToast = (msg, type = 'default') => {
     setToast({ msg, type });
@@ -261,127 +236,7 @@ export default function EventRegistrations() {
     }
   };
 
-  // --- QUẢN LÝ MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG ---
-  const openAddModal = () => {
-    setAddRows([emptyAddRow()]);
-    setExpandedAddRows({});
-    setKeywordDraft({});
-    setIsAddModalOpen(true);
-  };
-
-  const closeAddModal = () => {
-    if (isAdding) return;
-    setIsAddModalOpen(false);
-  };
-
-  const updateAddRow = (rowId, field, value) => {
-    setAddRows(prev => prev.map(row => row._id === rowId ? { ...row, [field]: value } : row));
-  };
-
-  const addEmptyRow = () => {
-    setAddRows(prev => [...prev, emptyAddRow()]);
-  };
-
-  const removeAddRow = (rowId) => {
-    setAddRows(prev => prev.length === 1 ? prev : prev.filter(row => row._id !== rowId));
-    setExpandedAddRows(prev => {
-      const next = { ...prev };
-      delete next[rowId];
-      return next;
-    });
-    setKeywordDraft(prev => {
-      const next = { ...prev };
-      delete next[rowId];
-      return next;
-    });
-  };
-
-  const toggleExpandAddRow = (rowId) => {
-    setExpandedAddRows(prev => ({ ...prev, [rowId]: !prev[rowId] }));
-  };
-
-  // --- QUẢN LÝ Ô TỪ KHÓA DẠNG TAG: gõ xong bấm dấu phẩy/Enter thì tự chốt thành tag ---
-  const commitKeywordTag = (rowId, rawValue) => {
-    const tag = rawValue.trim();
-    if (!tag) return;
-    setAddRows(prev => prev.map(r => r._id === rowId
-      ? { ...r, Keyword: r.Keyword.includes(tag) ? r.Keyword : [...r.Keyword, tag] }
-      : r));
-  };
-
-  const handleKeywordKeyDown = (e, rowId) => {
-    if (e.key === ',' || e.key === 'Enter') {
-      e.preventDefault();
-      commitKeywordTag(rowId, keywordDraft[rowId] || '');
-      setKeywordDraft(prev => ({ ...prev, [rowId]: '' }));
-    } else if (e.key === 'Backspace' && !(keywordDraft[rowId] || '')) {
-      // Bấm Backspace khi ô gõ đang trống thì xóa tag cuối cùng, đỡ phải bấm nút x
-      setAddRows(prev => prev.map(r => r._id === rowId ? { ...r, Keyword: r.Keyword.slice(0, -1) } : r));
-    }
-  };
-
-  const handleKeywordChange = (rowId, value) => {
-    // Hỗ trợ dán sẵn nhiều từ khóa cách nhau bởi dấu phẩy (paste từ nơi khác)
-    if (value.includes(',')) {
-      const parts = value.split(',');
-      const lastPart = parts.pop();
-      parts.forEach(p => commitKeywordTag(rowId, p));
-      setKeywordDraft(prev => ({ ...prev, [rowId]: lastPart }));
-    } else {
-      setKeywordDraft(prev => ({ ...prev, [rowId]: value }));
-    }
-  };
-
-  const removeKeywordTag = (rowId, tag) => {
-    setAddRows(prev => prev.map(r => r._id === rowId ? { ...r, Keyword: r.Keyword.filter(k => k !== tag) } : r));
-  };
-
-  const submitAddParticipants = async () => {
-    if (invalidAddRows.length > 0) {
-      showToast(`Còn ${invalidAddRows.length} dòng thiếu Họ tên — điền đủ hoặc xóa dòng đó trước khi lưu!`, "error");
-      return;
-    }
-
-    // Gộp nốt phần Từ khóa đang gõ dở (chưa bấm dấu phẩy/Enter) thành tag cuối trước khi gửi
-    const rowsWithPendingDraft = addRows.map(r => {
-      const draft = (keywordDraft[r._id] || '').trim();
-      return draft ? { ...r, Keyword: [...r.Keyword, draft] } : r;
-    });
-
-    const validRows = rowsWithPendingDraft
-      .map(({ _id, Keyword, ...r }) => ({
-        ...r,
-        Fullname: r.Fullname.trim(),
-        Keyword: Keyword.length > 0 ? Keyword : null
-      }))
-      .filter(r => r.Fullname);
-
-    if (validRows.length === 0) {
-      showToast("Vui lòng nhập ít nhất Họ tên cho 1 người!", "error");
-      return;
-    }
-
-    setIsAdding(true);
-    try {
-      const res = await apiService.post(ENDPOINTS.IMPORT_PARTICIPANTS, {
-        Event_id: eventId,
-        participants: validRows
-      });
-
-      if (res?.success) {
-        const added = res.data || [];
-        setRegistrations(prev => [...added, ...prev]);
-        showToast(`Đã thêm ${added.length} người tham dự, tạo vé thành công!`, "success");
-        setIsAddModalOpen(false);
-      } else {
-        showToast(res?.error || "Thêm người tham dự thất bại", "error");
-      }
-    } catch (err) {
-      showToast("Lỗi kết nối máy chủ", "error");
-    } finally {
-      setIsAdding(false);
-    }
-  };
+  const openAddModal = () => setIsAddModalOpen(true);
 
   const toggleRowExpansion = (id) => {
     setExpandedRows(prev => ({
@@ -395,12 +250,15 @@ export default function EventRegistrations() {
     const checkedIn = registrations.filter(r => r.Status_ticket === 'checked-in').length;
     const registered = registrations.filter(r => r.Status_ticket === 'registered').length;
     const galaTickets = registrations.filter(r => r.Attend_gala);
-    const paidTickets = galaTickets.filter(r => r.Paid_at);
+    // Dự Gala mà số tiền 0 là "không thu" (vd nhà tài trợ): không tính vào số phải thu / chưa thu
+    const payableTickets = galaTickets.filter(r => r.Gala_fee > 0);
+    const paidTickets = payableTickets.filter(r => r.Paid_at);
     const galaCount = galaTickets.length;
+    const payableCount = payableTickets.length;
     const paidCount = paidTickets.length;
-    const expected = galaTickets.reduce((sum, r) => sum + (r.Gala_fee || 0), 0);
+    const expected = payableTickets.reduce((sum, r) => sum + (r.Gala_fee || 0), 0);
     const collected = paidTickets.reduce((sum, r) => sum + (r.Gala_fee || 0), 0);
-    return { total, checkedIn, registered, galaCount, paidCount, expected, collected };
+    return { total, checkedIn, registered, galaCount, payableCount, paidCount, expected, collected };
   }, [registrations]);
 
   const filteredData = useMemo(() => {
@@ -415,8 +273,9 @@ export default function EventRegistrations() {
     }
 
     if (galaFilter === 'gala') result = result.filter(item => item.Attend_gala);
-    else if (galaFilter === 'unpaid') result = result.filter(item => item.Attend_gala && !item.Paid_at);
-    else if (galaFilter === 'paid') result = result.filter(item => item.Attend_gala && item.Paid_at);
+    else if (galaFilter === 'unpaid') result = result.filter(item => item.Attend_gala && item.Gala_fee > 0 && !item.Paid_at);
+    else if (galaFilter === 'paid') result = result.filter(item => item.Attend_gala && item.Gala_fee > 0 && item.Paid_at);
+    else if (galaFilter === 'free') result = result.filter(item => item.Attend_gala && !(item.Gala_fee > 0));
     else if (galaFilter === 'nogala') result = result.filter(item => !item.Attend_gala);
 
     if (searchTerm.trim()) {
@@ -590,7 +449,7 @@ export default function EventRegistrations() {
       r.Phone ? `="${r.Phone}"` : '',            // giữ số 0 đầu khi mở bằng Excel
       r.Email, TYPE_LABEL[r.Attendee_type] || '', r.Role, r.Position, r.Company,
       r.Attend_gala ? 'Có' : 'Không', r.Attend_gala ? r.Gala_fee : '',
-      r.Attend_gala ? (r.Paid_at ? 'Đã thu' : 'Chưa thu') : '', fmt(r.Paid_at),
+      r.Attend_gala ? (!(r.Gala_fee > 0) ? 'Không thu' : r.Paid_at ? 'Đã thu' : 'Chưa thu') : '', fmt(r.Paid_at),
       r.Status_ticket === 'checked-in' ? 'Đã check-in' : 'Chưa', fmt(r.Checked_in_at), fmt(r.Registered_at)
     ]);
     const csv = '\uFEFF' + [header, ...rows].map(row => row.map(esc).join(',')).join('\r\n');
@@ -708,8 +567,8 @@ export default function EventRegistrations() {
           )}
           {item.Attend_gala ? (
             <>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${item.Paid_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                {item.Paid_at ? 'Đã thanh toán' : 'Chưa thanh toán'}
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${!(item.Gala_fee > 0) ? 'bg-purple-100 text-purple-700' : item.Paid_at ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                {!(item.Gala_fee > 0) ? 'Không thu' : item.Paid_at ? 'Đã thanh toán' : 'Chưa thanh toán'}
               </span>
               <span className="text-[11px] font-mono text-gray-500">{fmtMoney(item.Gala_fee)}</span>
             </>
@@ -1211,192 +1070,15 @@ export default function EventRegistrations() {
       })()}
 
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in px-4">
-          <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-[1400px] h-[85vh] flex flex-col">
-
-            <div className="shrink-0 px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <i className="ph ph-user-plus text-green-600"></i> Thêm người tham dự (nhập tay)
-              </h3>
-              <button type="button" onClick={closeAddModal} disabled={isAdding} className="text-gray-400 hover:text-red-600 transition text-xl leading-none disabled:opacity-40">
-                &times;
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-3">
-              <p className="text-xs text-gray-500 -mt-1 mb-1">
-                Chỉ <b>Họ tên</b> là bắt buộc. Mỗi dòng sẽ tạo 1 hồ sơ tham dự và 1 vé "Chưa check-in" cho sự kiện này ngay khi lưu.
-              </p>
-
-              {addRows.map((row) => {
-                const isExpanded = !!expandedAddRows[row._id];
-                return (
-                <div key={row._id} className="border border-gray-200 rounded-lg p-3 bg-gray-50/50 relative flex flex-col gap-2.5">
-                  {addRows.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeAddRow(row._id)}
-                      disabled={isAdding}
-                      title="Xóa dòng này"
-                      className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition disabled:opacity-40"
-                    >
-                      <i className="ph ph-x text-sm"></i>
-                    </button>
-                  )}
-
-                  {/* DÒNG 1: Họ tên / Tên gọi khác / Chức danh / Chức vụ / Đơn vị / Giới tính — 1 hàng duy nhất, Đơn vị rộng hơn, Giới tính hẹp lại */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-[1.2fr_1fr_1fr_1fr_1.6fr_0.8fr] gap-2.5 pr-6">
-                    <div className="relative">
-                      <input
-                        type="text" placeholder="Họ tên" value={row.Fullname} disabled={isAdding}
-                        onChange={e => updateAddRow(row._id, 'Fullname', e.target.value)}
-                        className={`w-full pl-2.5 pr-5 py-1.5 border rounded text-sm focus:outline-none bg-white ${
-                          !isAddRowBlank(row, keywordDraft[row._id]) && !row.Fullname.trim()
-                            ? 'border-red-400 focus:border-red-500 ring-1 ring-red-100'
-                            : 'border-gray-300 focus:border-[#1e3a8a]'
-                        }`}
-                      />
-                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">*</span>
-                    </div>
-                    <input
-                      type="text" placeholder="Tên gọi khác" value={row.Alt_name} disabled={isAdding}
-                      onChange={e => updateAddRow(row._id, 'Alt_name', e.target.value)}
-                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                    />
-                    <input
-                      type="text" placeholder="Vai trò tại các hiệp hội" value={row.Role} disabled={isAdding}
-                      onChange={e => updateAddRow(row._id, 'Role', e.target.value)}
-                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                    />
-                    <input
-                      type="text" placeholder="Chức vụ" value={row.Position} disabled={isAdding}
-                      onChange={e => updateAddRow(row._id, 'Position', e.target.value)}
-                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                    />
-                    <input
-                      type="text" placeholder="Đơn vị / Công ty" value={row.Company} disabled={isAdding}
-                      onChange={e => updateAddRow(row._id, 'Company', e.target.value)}
-                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                    />
-                    <select
-                      value={row.Gender} disabled={isAdding}
-                      onChange={e => updateAddRow(row._id, 'Gender', e.target.value)}
-                      className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white text-gray-700"
-                    >
-                      <option value="">Giới tính...</option>
-                      <option value="male">Nam</option>
-                      <option value="female">Nữ</option>
-                    </select>
-                  </div>
-
-                  {/* NÚT MỞ RỘNG THÔNG TIN THÊM */}
-                  <button
-                    type="button"
-                    onClick={() => toggleExpandAddRow(row._id)}
-                    className="self-start text-[11px] font-semibold text-gray-500 hover:text-[#1e3a8a] flex items-center gap-1 transition-colors"
-                  >
-                    <i className={`ph ${isExpanded ? 'ph-check-square' : 'ph-square'} text-sm`}></i>
-                    Thông tin thêm (Email, SĐT, Ghi chú, Từ khóa, Ảnh đại diện)
-                  </button>
-
-                  {/* DÒNG 3 (ẨN MẶC ĐỊNH): Email / SĐT / Ghi chú / Từ khóa + Avatar URL */}
-                  {isExpanded && (
-                    <div className="flex flex-col gap-2.5 pt-2.5 border-t border-gray-200 animate-fade-in">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pr-6">
-                        <input
-                          type="text" placeholder="Email" value={row.Email} disabled={isAdding}
-                          onChange={e => updateAddRow(row._id, 'Email', e.target.value)}
-                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                        />
-                        <input
-                          type="text" placeholder="Số điện thoại" value={row.Phone} disabled={isAdding}
-                          onChange={e => updateAddRow(row._id, 'Phone', e.target.value)}
-                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                        />
-                        <input
-                          type="text" placeholder="Ghi chú" value={row.Note} disabled={isAdding}
-                          onChange={e => updateAddRow(row._id, 'Note', e.target.value)}
-                          className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white"
-                        />
-                        <div className="flex flex-wrap items-center gap-1 px-2 py-1 border border-gray-300 rounded text-sm bg-white focus-within:border-[#1e3a8a] min-h-[34px]">
-                          {row.Keyword.map(tag => (
-                            <span key={tag} className="inline-flex items-center gap-1 bg-blue-50 text-[#1e3a8a] text-[11px] font-semibold pl-1.5 pr-1 py-0.5 rounded">
-                              {tag}
-                              <button
-                                type="button"
-                                onClick={() => removeKeywordTag(row._id, tag)}
-                                disabled={isAdding}
-                                className="hover:text-red-600 disabled:opacity-40"
-                              >
-                                <i className="ph ph-x text-[10px]"></i>
-                              </button>
-                            </span>
-                          ))}
-                          <input
-                            type="text"
-                            value={keywordDraft[row._id] || ''}
-                            disabled={isAdding}
-                            placeholder={row.Keyword.length === 0 ? "Từ khóa, gõ xong bấm dấu phẩy..." : ""}
-                            onChange={e => handleKeywordChange(row._id, e.target.value)}
-                            onKeyDown={e => handleKeywordKeyDown(e, row._id)}
-                            className="flex-1 min-w-[70px] outline-none text-sm bg-transparent"
-                          />
-                        </div>
-                      </div>
-                      <input
-                        type="text" placeholder="Link ảnh đại diện (dán URL — muốn tải ảnh lên thì dùng Thư viện Media)" value={row.Avatar_url} disabled={isAdding}
-                        onChange={e => updateAddRow(row._id, 'Avatar_url', e.target.value)}
-                        className="px-2.5 py-1.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#1e3a8a] bg-white mr-6"
-                      />
-                    </div>
-                  )}
-                </div>
-              );})}
-
-              <button
-                type="button"
-                onClick={addEmptyRow}
-                disabled={isAdding}
-                className="self-start text-xs font-semibold text-[#1e3a8a] hover:text-[#172554] flex items-center gap-1.5 px-2 py-1.5 disabled:opacity-40"
-              >
-                <i className="ph ph-plus-circle text-base"></i> Thêm dòng
-              </button>
-            </div>
-
-            <div className="shrink-0 px-5 py-4 border-t border-gray-200 flex items-center justify-between gap-3">
-              {invalidAddRows.length > 0 ? (
-                <p className="text-xs font-semibold text-red-600 flex items-center gap-1.5">
-                  <i className="ph ph-warning-circle text-sm"></i>
-                  Còn {invalidAddRows.length} dòng thiếu Họ tên
-                </p>
-              ) : <span />}
-
-              <div className="flex items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={closeAddModal}
-                  disabled={isAdding}
-                  className="py-2.5 px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-50 text-sm cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={submitAddParticipants}
-                  disabled={isAdding || !canSubmitAdd}
-                  className="py-2.5 px-6 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-sm cursor-pointer"
-                >
-                {isAdding ? (
-                  <><i className="ph ph-spinner animate-spin text-base"></i> Đang lưu...</>
-                ) : (
-                  <><i className="ph ph-floppy-disk text-base"></i> Lưu tất cả ({validAddCount})</>
-                )}
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
+        <GuestAddModal
+          eventId={eventId}
+          onClose={() => setIsAddModalOpen(false)}
+          onAdded={(added) => {
+            setRegistrations(prev => [...added, ...prev.filter(r => !added.some(a => a.Ticket_id === r.Ticket_id))]);
+            setIsAddModalOpen(false);
+            showToast(`Đã thêm ${added.length} khách`, 'success');
+          }}
+        />
       )}
 
       <div className="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-gray-100 relative md:overflow-hidden flex flex-col gap-4 md:flex-1 md:min-h-0">
@@ -1523,7 +1205,7 @@ export default function EventRegistrations() {
           <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               { label: 'Vé dự Gala', value: stats.galaCount, color: 'text-[#1e3a8a]' },
-              { label: 'Đã thu', value: `${stats.paidCount}/${stats.galaCount}`, color: 'text-green-600' },
+              { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
               { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
               { label: 'Còn phải thu', value: fmtMoney(stats.expected - stats.collected), color: 'text-amber-600' },
             ].map(card => (
@@ -1624,6 +1306,7 @@ export default function EventRegistrations() {
             <option value="gala">Có dự Gala</option>
             <option value="unpaid">Gala chưa thu tiền</option>
             <option value="paid">Gala đã thu tiền</option>
+            <option value="free">Gala không thu</option>
             <option value="nogala">Không dự Gala</option>
           </select>
           <button
@@ -1822,7 +1505,11 @@ export default function EventRegistrations() {
                           <td className="py-2 px-3">
                             {item.Attend_gala ? (
                               <>
-                                {item.Paid_at ? (
+                                {!(item.Gala_fee > 0) ? (
+                                  <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700 whitespace-nowrap">
+                                    Không thu
+                                  </span>
+                                ) : item.Paid_at ? (
                                   <span
                                     className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap"
                                     title={`Thanh toán lúc ${formatDateTime(item.Paid_at)}`}

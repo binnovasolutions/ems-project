@@ -48,6 +48,8 @@ const inviteVerdict = (action, r) => {
 };
 
 function text(v) { return (v == null ? '' : String(v)).trim(); }
+// Bỏ dấu tiếng Việt và chữ hoa để tìm kiếm gõ không dấu vẫn ra ("phuong trinh" tìm được "Phương Trinh")
+const fold = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const norm = (k, v) => {
   if (k === 'Attend_gala') return !!v;
   if (k === 'Gala_fee') return Number(v) || 0;
@@ -239,7 +241,7 @@ export default function EventGuests() {
 
   // ---------- lọc, sắp xếp ----------
   const filtered = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = fold(searchTerm.trim());
     return registrations.filter(r => {
       if (typeFilter !== 'all' && r.Attendee_type !== typeFilter) return false;
       const s = payState(r);
@@ -252,7 +254,7 @@ export default function EventGuests() {
       if (!q) return true;
       const digits = q.replace(/\D/g, '');
       return [r.Fullname, r.Alt_name, r.Ticket_id, r.Email, r.Company, r.Role, r.Position]
-        .some(v => v && String(v).toLowerCase().includes(q))
+        .some(v => v && fold(v).includes(q))
         || (digits.length >= 3 && r.Phone && r.Phone.includes(digits));
     });
   }, [registrations, searchTerm, typeFilter, galaFilter, inviteFilter]);
@@ -690,8 +692,8 @@ export default function EventGuests() {
         <div className="mt-2 flex items-start justify-between gap-2">
           <div className="flex items-start gap-3 flex-wrap">
             {item.Attendee_type && <span className="text-[13px] font-bold px-2 py-0.5 rounded bg-gray-200 text-gray-600">{TYPE_LABEL[item.Attendee_type]}</span>}
-            <PayCell item={item} />
-            <InviteCell item={item} />
+            <div className="pb-5"><PayCell item={item} /></div>
+            <div className="pb-5"><InviteCell item={item} /></div>
           </div>
           <button type="button" onClick={() => openModal(item)} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-md border border-[#1e3a8a] text-[#1e3a8a] text-[14px] font-bold bg-white">
             <i className="ph ph-pencil-simple text-base"></i> Sửa
@@ -707,6 +709,27 @@ export default function EventGuests() {
     setModal({ item, form: draftFrom(item), orig: draftFrom(item) });
   };
   const closeModal = () => { if (!saving) { setModal(null); setAvatarUnlocked(false); } };
+  // Đóng cửa sổ chi tiết (bấm nền, nút Đóng, phím Esc): có thay đổi chưa lưu thì hỏi lại để khỏi mất chữ vừa gõ
+  const modalDirty = modal
+    ? ALL_KEYS.some(k => (PERSON_KEYS.includes(k) ? canEditInfo : canPay) && norm(k, modal.form[k]) !== norm(k, modal.orig[k]))
+    : false;
+  const requestCloseModal = () => {
+    if (saving) return;
+    if (!modalDirty) { closeModal(); return; }
+    setConfirmBox({
+      title: 'Bỏ thay đổi?',
+      message: 'Có thay đổi chưa lưu. Đóng cửa sổ và bỏ các thay đổi này?',
+      confirmLabel: 'Bỏ thay đổi',
+      tone: 'danger',
+      onConfirm: closeModal
+    });
+  };
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape' && !confirmBox && !viewImage) requestCloseModal(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const renderModal = () => {
     if (!modal) return null;
@@ -758,7 +781,7 @@ export default function EventGuests() {
     const previewSrc = form.Avatar_url || avatarFallback(form.Fullname, 'ff0000');
 
     return (
-      <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-2 sm:p-4" onClick={closeModal}>
+      <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-2 sm:p-4" onClick={requestCloseModal}>
         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[96dvh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
           <div className="px-4 sm:px-5 py-2.5 border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -879,7 +902,7 @@ export default function EventGuests() {
               <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục tất cả
             </button>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={closeModal} disabled={saving} className="px-4 py-1.5 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Đóng</button>
+              <button type="button" onClick={requestCloseModal} disabled={saving} className="px-4 py-1.5 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Đóng</button>
               <button type="button" onClick={onSave} disabled={!isDirty || saving} className="px-5 py-1.5 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors">
                 {saving ? 'Đang lưu...' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
               </button>
@@ -976,7 +999,7 @@ export default function EventGuests() {
         <div className="min-w-0 xl:flex-1 text-base font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis" title={eventTitle || eventId}>
           {eventTitle || eventId}
         </div>
-        <div className="flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 shrink-0">
+        <div className="flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 xl:shrink-0 max-w-full">
           {statCards.map(c => (
             <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
               <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
@@ -1048,22 +1071,22 @@ export default function EventGuests() {
       {error && <div className="shrink-0 bg-red-50 border border-red-100 text-red-600 text-sm rounded px-3 py-2">{error}</div>}
 
       <div className="flex-1 min-h-0 overflow-auto">
-        <div className="md:hidden flex flex-col gap-2">
+        <div className="min-[1400px]:hidden flex flex-col gap-2">
           {loading ? <div className="text-center text-base text-gray-400 py-8">Đang tải...</div>
             : sorted.length > 0 ? sorted.map(renderCard)
               : <div className="text-center text-base text-gray-400 py-8">Không có khách phù hợp.</div>}
         </div>
 
-        <table className="hidden md:table w-full table-fixed border-collapse text-left">
+        <table className="hidden min-[1400px]:table w-full table-fixed border-collapse text-left">
           <colgroup>
-            <col style={{ width: '3%' }} />
-            <col style={{ width: '20%' }} />
+            <col style={{ width: '40px' }} />
+            <col style={{ width: '21%' }} />
             <col style={{ width: '15%' }} />
             <col style={{ width: '21%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: '7%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '124px' }} />
+            <col style={{ width: '124px' }} />
+            <col style={{ width: '80px' }} />
           </colgroup>
           <thead className="sticky top-0 z-10">
             <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
