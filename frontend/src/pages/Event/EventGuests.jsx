@@ -10,9 +10,12 @@ import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
-const GENDER_LABEL = { male: 'Anh', female: 'Chị' };
+const GENDER_TITLE = { male: 'Nam', female: 'Nữ' };
+const GENDER_DOT = { male: 'bg-blue-500', female: 'bg-pink-500' }; // khác / chưa rõ: xám
 // Giá mặc định khi tick "Dự Gala": giữ khớp với hằng FEE ở js/form.js của trang web đăng ký. BTC sửa lại được (0 = miễn phí).
 const GALA_FEE_DEFAULT = { member: 450000, guest: 500000 };
+// Dấu ngăn cách hàng nghìn khi nhập số tiền: 'en-US' = dấu phẩy (450,000); đổi 'vi-VN' để dùng dấu chấm (450.000).
+const FEE_INPUT_LOCALE = 'en-US';
 // Đổi thành true khi luồng n8n gửi thiệp đã chạy: lúc đó thông báo không còn nhắc "chưa gửi đi".
 const INVITE_SENDER_READY = false;
 
@@ -61,6 +64,14 @@ const toPayload = (k, v) => {
 const draftFrom = (item) => Object.fromEntries(ALL_KEYS.map(k => [k, k === 'Attend_gala' ? !!item[k] : (item[k] ?? '')]));
 
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
+const fmtFeeInput = (v) => {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return d === '' ? '' : Number(d).toLocaleString(FEE_INPUT_LOCALE);
+};
+const parseFeeInput = (s) => {
+  const d = String(s).replace(/\D/g, '').slice(0, 8);
+  return d === '' ? '' : Number(d);
+};
 const fmtTime = (iso) => {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -75,6 +86,11 @@ const payState = (r) => {
   if (!r.Gala_fee) return 'free';
   return r.Paid_at ? 'paid' : 'unpaid';
 };
+// Thứ tự khi bấm tiêu đề cột Thanh toán (null = giữ nguyên thứ tự máy chủ trả về: đăng ký mới nhất trước)
+const PAY_RANK = {
+  unpaid: { unpaid: 0, paid: 1, free: 2, none: 3 },
+  paid: { paid: 0, unpaid: 1, free: 2, none: 3 }
+};
 
 const validate = (draft, keys) => {
   if (keys.includes('Fullname') && text(draft.Fullname).length < 2) return 'Họ tên phải từ 2 ký tự trở lên';
@@ -87,7 +103,7 @@ const validate = (draft, keys) => {
   return null;
 };
 
-const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400';
+const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
 const selectCls = 'border border-gray-300 rounded px-2 py-1.5 text-sm bg-white';
 
 export default function EventGuests() {
@@ -104,14 +120,17 @@ export default function EventGuests() {
   const [typeFilter, setTypeFilter] = useState('all');
   const [galaFilter, setGalaFilter] = useState('all');
   const [inviteFilter, setInviteFilter] = useState('all');
+  const [paySort, setPaySort] = useState(null); // null | 'unpaid' | 'paid'
 
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [modal, setModal] = useState(null); // { item, form }
+  const [modal, setModal] = useState(null); // { item, form, orig }
+  const [avatarUnlocked, setAvatarUnlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [bulk, setBulk] = useState(null); // 'pay' | 'invite' | 'unqueue'
   const [viewImage, setViewImage] = useState(null); // { url, name }
+  const [confirmBox, setConfirmBox] = useState(null); // { title, message, confirmLabel, tone, onConfirm }
   const [toast, setToast] = useState(null); // { msg, type, undo }
   const toastTimer = useRef(null);
 
@@ -148,7 +167,7 @@ export default function EventGuests() {
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { fetchList(false); }, [eventId]);
 
-  // Tên sự kiện hiện cạnh tiêu đề (không lấy được thì hiện mã sự kiện)
+  // Tên sự kiện hiện ở đầu trang (không lấy được thì hiện mã sự kiện)
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -162,7 +181,7 @@ export default function EventGuests() {
   }, [eventId]);
 
   // Tự tải lại nền mỗi 30 giây để thấy thay đổi của người khác; tạm dừng khi đang sửa/lưu để không giật màn hình
-  const busy = !!editingId || !!modal || saving || !!bulk;
+  const busy = !!editingId || !!modal || saving || !!bulk || !!confirmBox;
   useEffect(() => {
     if (!eventId || busy) return undefined;
     const t = setInterval(() => fetchList(true), 30000);
@@ -190,7 +209,7 @@ export default function EventGuests() {
     };
   }, [registrations]);
 
-  // ---------- lọc ----------
+  // ---------- lọc, sắp xếp ----------
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return registrations.filter(r => {
@@ -209,6 +228,18 @@ export default function EventGuests() {
         || (digits.length >= 3 && r.Phone && r.Phone.includes(digits));
     });
   }, [registrations, searchTerm, typeFilter, galaFilter, inviteFilter]);
+
+  // Array.sort ổn định: cùng nhóm thì giữ nguyên thứ tự gốc
+  const sorted = useMemo(() => {
+    if (!paySort) return filtered;
+    const rank = PAY_RANK[paySort];
+    return [...filtered].sort((a, b) => rank[payState(a)] - rank[payState(b)]);
+  }, [filtered, paySort]);
+
+  const cyclePaySort = () => setPaySort(s => (s === null ? 'unpaid' : s === 'unpaid' ? 'paid' : null));
+  const paySortHint = paySort === null
+    ? 'Bấm để xếp: chưa thanh toán lên trước'
+    : paySort === 'unpaid' ? 'Đang xếp: chưa thanh toán trước. Bấm để xếp đã thanh toán trước' : 'Đang xếp: đã thanh toán trước. Bấm để về thứ tự gốc';
 
   // ---------- lưu thay đổi (dùng chung cho sửa trên dòng và cửa sổ chi tiết) ----------
   // Chỉ gửi trường đã đổi so với bản mới nhất của dòng, để không đè lên thay đổi người khác vừa lưu.
@@ -255,10 +286,6 @@ export default function EventGuests() {
   const changedKeysOf = (item, form, keys) => keys.filter(k => norm(k, form[k]) !== norm(k, item[k]));
 
   const startEdit = (item) => {
-    if (editingId && editingId !== item.Ticket_id) {
-      const cur = registrations.find(r => r.Ticket_id === editingId);
-      if (cur && changedKeysOf(cur, draft, INLINE_KEYS).length > 0 && !window.confirm('Dòng đang sửa chưa lưu. Bỏ thay đổi và sửa dòng này?')) return;
-    }
     setEditingId(item.Ticket_id);
     setDraft(draftFrom(item));
   };
@@ -289,9 +316,9 @@ export default function EventGuests() {
       if (!res?.success) { showToast(res?.error || 'Cập nhật thanh toán thất bại', 'error'); return false; }
       applyUpdate(item.Ticket_id, res.data);
       if (paid && withUndo) {
-        showToast(`Đã xác nhận thu: ${item.Fullname}`, 'success', async () => { await setPaid(item, false); showToast('Đã hoàn tác', 'default'); });
+        showToast(`Đã xác nhận thanh toán: ${item.Fullname}`, 'success', async () => { await setPaid(item, false); showToast('Đã hoàn tác', 'default'); });
       } else {
-        showToast(paid ? 'Đã xác nhận thu' : 'Đã hủy xác nhận thu', 'success');
+        showToast(paid ? 'Đã xác nhận thanh toán' : 'Đã chuyển về chưa thanh toán', 'success');
       }
       return true;
     } catch {
@@ -301,9 +328,13 @@ export default function EventGuests() {
       setSaving(false);
     }
   };
-  const unpay = (item) => {
-    if (window.confirm(`Hủy xác nhận đã thu của ${item.Fullname}?`)) setPaid(item, false);
-  };
+  const askUnpay = (item) => setConfirmBox({
+    title: 'Xác nhận chưa thanh toán',
+    message: `Chuyển ${item.Fullname} về "chưa thanh toán"? Khoản đã thu ghi nhận trước đó sẽ bị bỏ.`,
+    confirmLabel: 'Xác nhận chưa thanh toán',
+    tone: 'danger',
+    onConfirm: () => setPaid(item, false)
+  });
 
   // ---------- thiệp mời: xếp hàng / bỏ chờ / gửi lại ----------
   // Chưa gửi thiệp đi: chỉ đổi trạng thái; luồng n8n sau này lấy các vé "Chờ gửi" từng người một.
@@ -352,11 +383,11 @@ export default function EventGuests() {
     if (next.has(tid)) next.delete(tid); else next.add(tid);
     return next;
   });
-  const allFilteredSelected = filtered.length > 0 && filtered.every(r => selected.has(r.Ticket_id));
+  const allFilteredSelected = sorted.length > 0 && sorted.every(r => selected.has(r.Ticket_id));
   const toggleSelectAll = () => setSelected(prev => {
     const next = new Set(prev);
-    if (allFilteredSelected) filtered.forEach(r => next.delete(r.Ticket_id));
-    else filtered.forEach(r => next.add(r.Ticket_id));
+    if (allFilteredSelected) sorted.forEach(r => next.delete(r.Ticket_id));
+    else sorted.forEach(r => next.add(r.Ticket_id));
     return next;
   });
 
@@ -381,7 +412,7 @@ export default function EventGuests() {
     setSaving(false);
     setBulk(null);
     setSelected(new Set());
-    showToast(fail ? `Đã thu ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã xác nhận thu ${ok} người`, fail ? 'error' : 'success', null, 5000);
+    showToast(fail ? `Đã thu ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã xác nhận thanh toán ${ok} người`, fail ? 'error' : 'success', null, 5000);
   };
 
   const runBulkInvite = async () => {
@@ -396,35 +427,28 @@ export default function EventGuests() {
   };
 
   // ---------- hiển thị từng phần ----------
+  // Thanh toán: một nút duy nhất. Chưa thanh toán = nút đỏ "Xác nhận thanh toán"; đã thanh toán = nút xanh "Đã thanh toán"
+  // (bấm lại sẽ hỏi xác nhận chưa thanh toán).
   const PayCell = ({ item }) => {
     const s = payState(item);
     if (s === 'none') return <span className="text-[13px] text-gray-400">Không dự Gala</span>;
     if (s === 'free') return <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700">Miễn phí</span>;
     if (s === 'paid') {
       return (
-        <div className="flex flex-col gap-0.5">
-          <span className="inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700">Đã thu</span>
-          <span className="text-[12.5px] text-gray-400">{fmtTime(item.Paid_at)}</span>
-          {canPay && (
-            <button type="button" onClick={() => unpay(item)} disabled={saving} className="w-fit text-[13px] text-gray-500 underline hover:text-red-600 disabled:opacity-40">Hủy thu</button>
+        <div className="flex flex-col gap-0.5 items-start">
+          {canPay ? (
+            <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className="px-2.5 py-1 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 active:scale-95 disabled:opacity-40">Đã thanh toán</button>
+          ) : (
+            <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700">Đã thanh toán</span>
           )}
+          <span className="text-[12px] text-gray-400">{fmtTime(item.Paid_at)}</span>
         </div>
       );
     }
-    return (
-      <div className="flex flex-col gap-1">
-        <span className="inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-700">Chưa thu</span>
-        {canPay && (
-          <button
-            type="button"
-            onClick={() => setPaid(item, true, true)}
-            disabled={saving}
-            className="w-fit px-2.5 py-1 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 active:scale-95 disabled:opacity-40"
-          >
-            Đã thu
-          </button>
-        )}
-      </div>
+    return canPay ? (
+      <button type="button" onClick={() => setPaid(item, true, true)} disabled={saving} className="px-2.5 py-1 rounded bg-red-600 text-white text-[13px] font-bold leading-tight text-left hover:bg-red-700 active:scale-95 disabled:opacity-40">Xác nhận thanh toán</button>
+    ) : (
+      <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700">Chưa thanh toán</span>
     );
   };
 
@@ -434,7 +458,7 @@ export default function EventGuests() {
     return (
       <div className="flex flex-col gap-1">
         <span className={`inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>
-        {st === 'done' && item.Invite_sent_at && <span className="text-[12.5px] text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
+        {st === 'done' && item.Invite_sent_at && <span className="text-[12px] text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
         {canInvite && (st === 'todo' || st === 'error') && (
           noEmail
             ? <span className="text-[12.5px] text-red-500">Thiếu email</span>
@@ -454,24 +478,42 @@ export default function EventGuests() {
     );
   };
 
+  // Ảnh đại diện: bấm để xem lớn; chấm màu ở góc theo giới tính (nam xanh dương, nữ hồng, khác xám)
   const Avatar = ({ item, size }) => {
     const has = !!item.Avatar_url;
     return (
-      <img
-        src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
-        alt=""
-        title={has ? 'Bấm để xem ảnh lớn' : undefined}
-        onClick={has ? () => setViewImage({ url: item.Avatar_url, name: item.Fullname }) : undefined}
-        className={`${size} rounded-full object-cover border border-gray-200 shrink-0 ${has ? 'cursor-zoom-in hover:ring-2 hover:ring-[#1e3a8a]/40' : ''}`}
-        onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
-      />
+      <span className={`relative inline-block shrink-0 ${size}`} title={GENDER_TITLE[item.Gender] || 'Khác'}>
+        <img
+          src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
+          alt=""
+          title={has ? 'Bấm để xem ảnh lớn' : undefined}
+          onClick={has ? () => setViewImage({ url: item.Avatar_url, name: item.Fullname }) : undefined}
+          className={`w-full h-full rounded-full object-cover border border-gray-200 ${has ? 'cursor-zoom-in hover:ring-2 hover:ring-[#1e3a8a]/40' : ''}`}
+          onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
+        />
+        <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white ${GENDER_DOT[item.Gender] || 'bg-gray-400'}`}></span>
+      </span>
     );
   };
 
   const line = (v, cls = '') => (v ? <div className={`truncate ${cls}`} title={v}>{v}</div> : null);
 
+  // Ô số tiền Gala: mờ khi chưa tick Dự Gala, nhập được cả 0, tự thêm dấu ngăn cách hàng nghìn
+  const feeInput = (value, disabled, onChange, extra = '') => (
+    <input
+      className={`${inputCls} font-mono ${extra}`}
+      inputMode="numeric"
+      value={fmtFeeInput(value)}
+      disabled={disabled}
+      onChange={e => onChange(parseFeeInput(e.target.value))}
+      placeholder="Số tiền (0 = miễn phí)"
+      aria-label="Số tiền Gala"
+    />
+  );
+
   const renderRow = (item, idx) => {
     const editing = editingId === item.Ticket_id;
+    const dimmed = !!editingId && !editing;
     const checked = selected.has(item.Ticket_id);
     const dirty = editing && changedKeysOf(item, draft, INLINE_KEYS).length > 0;
     const set = (patch) => patchDraft(setDraft, patch);
@@ -480,7 +522,10 @@ export default function EventGuests() {
     const zebra = idx % 2 === 0 ? 'bg-white' : 'bg-slate-100/80';
 
     return (
-      <tr key={item.Ticket_id} className={`border-b border-gray-200 align-top ${editing ? 'bg-blue-100/60' : `${zebra} hover:bg-blue-50`}`}>
+      <tr
+        key={item.Ticket_id}
+        className={`border-b border-gray-200 align-top transition-opacity ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
+      >
         <td className="py-2.5 px-2 text-center">
           <input type="checkbox" className="w-4 h-4" checked={checked} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
         </td>
@@ -499,12 +544,10 @@ export default function EventGuests() {
                   <input className={inputCls} value={draft.Fullname} disabled={noInfo} onChange={e => set({ Fullname: e.target.value })} aria-label="Họ tên" />
                 </div>
               ) : (
-                <div className="font-bold text-[15px] text-gray-800 leading-snug break-words">{item.Fullname || '-'}</div>
+                <div className="font-bold text-sm text-gray-800 leading-snug break-words">{item.Fullname || '-'}</div>
               )}
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
-                {!editing && GENDER_LABEL[item.Gender] && <span className="text-[12.5px] font-semibold text-gray-500">{GENDER_LABEL[item.Gender]}</span>}
-                <span className="font-mono text-[12.5px] text-[#1e3a8a] break-all">{item.Ticket_id}</span>
-              </div>
+              <div className="mt-0.5 font-mono text-[12.5px] text-[#1e3a8a] break-all">{item.Ticket_id}</div>
+              <div className="text-[12px] text-gray-400">Đăng ký {fmtTime(item.Registered_at)}</div>
             </div>
           </div>
         </td>
@@ -548,12 +591,12 @@ export default function EventGuests() {
                 <option value="member">Hội viên</option>
                 <option value="guest">Khách</option>
               </select>
-              <label className="flex items-center gap-1.5 text-[13px] font-semibold">
-                <input type="checkbox" className="w-4 h-4" checked={!!draft.Attend_gala} disabled={noTicket} onChange={e => set({ Attend_gala: e.target.checked })} /> Dự Gala
-              </label>
-              {draft.Attend_gala && (
-                <input className={inputCls} type="number" min="0" step="1000" value={draft.Gala_fee} disabled={noTicket} onChange={e => set({ Gala_fee: e.target.value })} placeholder="Số tiền (0 = miễn phí)" aria-label="Số tiền Gala" />
-              )}
+              <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-1 text-[13px] font-semibold shrink-0">
+                  <input type="checkbox" className="w-4 h-4" checked={!!draft.Attend_gala} disabled={noTicket} onChange={e => set({ Attend_gala: e.target.checked })} /> Gala
+                </label>
+                {feeInput(draft.Gala_fee, noTicket || !draft.Attend_gala, v => set({ Gala_fee: v }), 'min-w-0')}
+              </div>
             </div>
           ) : (
             <>
@@ -581,7 +624,7 @@ export default function EventGuests() {
                   <i className="ph ph-pencil-simple text-base"></i>
                 </button>
               )}
-              <button type="button" onClick={() => setModal({ item, form: draftFrom(item) })} title="Chi tiết" aria-label={`Chi tiết ${item.Fullname}`} className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:border-[#1e3a8a] hover:text-[#1e3a8a]">
+              <button type="button" onClick={() => openModal(item)} title="Chi tiết" aria-label={`Chi tiết ${item.Fullname}`} className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:border-[#1e3a8a] hover:text-[#1e3a8a]">
                 <i className="ph ph-arrows-out-simple text-base"></i>
               </button>
             </div>
@@ -599,8 +642,9 @@ export default function EventGuests() {
           <input type="checkbox" className="mt-1 w-4 h-4" checked={selected.has(item.Ticket_id)} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
           <Avatar item={item} size="w-11 h-11" />
           <div className="min-w-0 flex-1">
-            <div className="font-bold text-[16px] text-gray-800 break-words leading-snug">{GENDER_LABEL[item.Gender] ? `${GENDER_LABEL[item.Gender]} ` : ''}{item.Fullname}</div>
+            <div className="font-bold text-[15px] text-gray-800 break-words leading-snug">{item.Fullname}</div>
             <div className="font-mono text-[12.5px] text-[#1e3a8a] break-all">{item.Ticket_id}</div>
+            <div className="text-[12px] text-gray-400">Đăng ký {fmtTime(item.Registered_at)}</div>
             {subtitle && <div className="mt-1 text-[14px] text-gray-600 break-words">{subtitle}</div>}
             <div className="mt-1 text-[14px] text-gray-500 break-words">{[item.Phone, item.Email].filter(Boolean).join(' · ')}</div>
           </div>
@@ -611,7 +655,7 @@ export default function EventGuests() {
             <PayCell item={item} />
             <InviteCell item={item} />
           </div>
-          <button type="button" onClick={() => setModal({ item, form: draftFrom(item) })} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-md border border-[#1e3a8a] text-[#1e3a8a] text-[14px] font-bold bg-white">
+          <button type="button" onClick={() => openModal(item)} className="shrink-0 flex items-center gap-1 px-3 py-2 rounded-md border border-[#1e3a8a] text-[#1e3a8a] text-[14px] font-bold bg-white">
             <i className="ph ph-pencil-simple text-base"></i> Sửa
           </button>
         </div>
@@ -619,83 +663,216 @@ export default function EventGuests() {
     );
   };
 
-  // ---------- cửa sổ chi tiết (đầy đủ trường; dùng trên điện thoại) ----------
+  // ---------- cửa sổ chi tiết (cùng kiểu với cửa sổ sửa ở trang Quản lý check-in) ----------
+  const openModal = (item) => {
+    setAvatarUnlocked(false);
+    setModal({ item, form: draftFrom(item), orig: draftFrom(item) });
+  };
+  const closeModal = () => { if (!saving) { setModal(null); setAvatarUnlocked(false); } };
+
   const renderModal = () => {
     if (!modal) return null;
-    const { item, form } = modal;
+    const { item, form, orig } = modal;
+    const live = registrations.find(r => r.Ticket_id === item.Ticket_id) || item;
     const setForm = (patch) => patchDraft((fn) => setModal(m => ({ ...m, form: fn(m.form) })), patch);
-    const changed = changedKeysOf(item, form, ALL_KEYS).filter(k => (PERSON_KEYS.includes(k) ? canEditInfo : canPay));
+    const isChanged = (k) => norm(k, form[k]) !== norm(k, orig[k]);
+    const allowed = ALL_KEYS.filter(k => (PERSON_KEYS.includes(k) ? canEditInfo : canPay));
+    const changedKeys = allowed.filter(isChanged);
+    const isDirty = changedKeys.length > 0;
+    const restore = (keys) => setModal(m => ({ ...m, form: { ...m.form, ...Object.fromEntries(keys.map(k => [k, m.orig[k]])) } }));
     const dis = !canEditInfo;
     const disT = !canPay;
-    const field = (label, children) => (
-      <label className="flex flex-col gap-1 text-[13px] font-bold text-gray-500 uppercase tracking-wide">{label}<span className="normal-case font-normal">{children}</span></label>
+
+    const inp = (k) => `w-full border rounded-lg px-3 py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'}`;
+    const lbl = (label, k) => (
+      <div className="flex items-center justify-between mb-1 h-4">
+        <span className={`text-[11.5px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
+        {isChanged(k) && (
+          <button type="button" onClick={() => restore([k])} className="shrink-0 text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-0.5" title="Trả về giá trị ban đầu">
+            <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục
+          </button>
+        )}
+      </div>
     );
+    const plainLbl = (label) => <span className="block text-[11.5px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">{label}</span>;
+    const ro = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-1.5 text-sm';
+    const card = 'bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2.5';
+    const cardTitle = (icon, label) => (
+      <h4 className="text-[11.5px] font-extrabold text-blue-600 uppercase tracking-wider m-0 flex items-center gap-1.5"><i className={`ph ${icon} text-sm`}></i> {label}</h4>
+    );
+
     const onSave = async () => {
-      const keys = ALL_KEYS.filter(k => (PERSON_KEYS.includes(k) ? canEditInfo : canPay));
-      if (await saveChanges(item, form, keys)) { setModal(null); showToast('Đã lưu', 'success'); }
+      if (await saveChanges(live, form, allowed)) { closeModalForce(); showToast('Đã lưu', 'success'); }
     };
+    const closeModalForce = () => { setModal(null); setAvatarUnlocked(false); };
+    const askUnlockAvatar = () => setConfirmBox({
+      title: 'Thay ảnh chân dung?',
+      message: 'Ảnh do người đăng ký tự gửi. Bạn xác nhận muốn thay ảnh và đã lấy link ảnh mới (ví dụ từ Thư viện Media)?',
+      confirmLabel: 'Đã có link, mở khóa',
+      tone: 'primary',
+      onConfirm: () => setAvatarUnlocked(true)
+    });
+    const previewSrc = form.Avatar_url || avatarFallback(form.Fullname, 'ff0000');
+
     return (
-      <div className="fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => !saving && setModal(null)}>
-        <div className="bg-white w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-xl sm:rounded-xl shadow-2xl" onClick={e => e.stopPropagation()}>
-          <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <Avatar item={item} size="w-12 h-12" />
-              <div className="min-w-0">
-                <div className="font-bold text-[17px] text-gray-800 truncate">{item.Fullname}</div>
-                <div className="font-mono text-[13px] text-[#1e3a8a]">{item.Ticket_id}</div>
+      <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-2 sm:p-4" onClick={closeModal}>
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[96dvh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+          <div className="px-4 sm:px-5 py-2.5 border-b border-gray-100 shrink-0 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-base font-extrabold text-gray-800 m-0 flex items-center gap-2 font-mono truncate"><i className="ph ph-ticket text-blue-600"></i> {item.Ticket_id}</h3>
+              <p className="text-xs text-gray-500 m-0 truncate">{item.Fullname}</p>
+            </div>
+            {isDirty
+              ? <span className="shrink-0 text-[11.5px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">Đã sửa {changedKeys.length} mục</span>
+              : <span className="shrink-0 text-[11.5px] font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-400">Chưa có thay đổi</span>}
+          </div>
+
+          <div className="px-4 sm:px-5 py-3 space-y-2.5 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
+            <div className={card}>
+              {cardTitle('ph-info', 'Thông tin hệ thống')}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
+                <div>{plainLbl('Check-in lúc')}<div className={ro}>{live.Checked_in_at ? fmtTime(live.Checked_in_at) : 'Chưa check-in'}</div></div>
+                <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
+                <div>{plainLbl('Thanh toán lúc')}<div className={ro}>{payState(live) === 'paid' ? fmtTime(live.Paid_at) : '-'}</div></div>
               </div>
             </div>
-            <button type="button" onClick={() => !saving && setModal(null)} aria-label="Đóng" className="text-gray-400 hover:text-gray-700"><i className="ph ph-x text-2xl"></i></button>
-          </div>
 
-          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {field('Họ tên', <input className={inputCls} value={form.Fullname} disabled={dis} onChange={e => setForm({ Fullname: e.target.value })} />)}
-            {field('Tên gọi khác', <input className={inputCls} value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} />)}
-            {field('Số điện thoại', <input className={inputCls} value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} />)}
-            {field('Email', <input className={inputCls} value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} />)}
-            {field('Xưng hô', (
-              <select className={inputCls} value={form.Gender || ''} disabled={dis} onChange={e => setForm({ Gender: e.target.value })}>
-                <option value="">Khác / chưa rõ</option>
-                <option value="male">Anh (nam)</option>
-                <option value="female">Chị (nữ)</option>
-              </select>
-            ))}
-            {field('Chức danh hiệp hội', <input className={inputCls} value={form.Role} disabled={dis} onChange={e => setForm({ Role: e.target.value })} />)}
-            {field('Chức vụ', <input className={inputCls} value={form.Position} disabled={dis} onChange={e => setForm({ Position: e.target.value })} />)}
-            {field('Công ty / đơn vị', <input className={inputCls} value={form.Company} disabled={dis} onChange={e => setForm({ Company: e.target.value })} />)}
-            <div className="sm:col-span-2">{field('Link ảnh chân dung (https)', <input className={inputCls} value={form.Avatar_url} disabled={dis} onChange={e => setForm({ Avatar_url: e.target.value })} />)}</div>
-            <div className="sm:col-span-2">{field('Ghi chú', <textarea className={`${inputCls} h-16`} value={form.Note} disabled={dis} onChange={e => setForm({ Note: e.target.value })} />)}</div>
-
-            {field('Tư cách', (
-              <select className={inputCls} value={form.Attendee_type || ''} disabled={disT} onChange={e => setForm({ Attendee_type: e.target.value })}>
-                <option value="">Chưa rõ</option>
-                <option value="member">Hội viên</option>
-                <option value="guest">Khách</option>
-              </select>
-            ))}
-            <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-[14px] font-semibold text-gray-700 mt-4">
-                <input type="checkbox" className="w-4 h-4" checked={!!form.Attend_gala} disabled={disT} onChange={e => setForm({ Attend_gala: e.target.checked })} /> Dự Gala
-              </label>
-              {form.Attend_gala && (
-                <input className={inputCls} type="number" min="0" step="1000" value={form.Gala_fee} disabled={disT} onChange={e => setForm({ Gala_fee: e.target.value })} placeholder="Số tiền (0 = miễn phí)" aria-label="Số tiền Gala" />
-              )}
+            <div className={card}>
+              {cardTitle('ph-user', 'Người tham dự')}
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="sm:w-28 shrink-0">
+                  {plainLbl('Ảnh')}
+                  <img
+                    src={previewSrc}
+                    alt="Ảnh chân dung"
+                    onClick={form.Avatar_url ? () => setViewImage({ url: form.Avatar_url, name: item.Fullname }) : undefined}
+                    className={`w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border-2 bg-gray-100 ${isChanged('Avatar_url') ? 'border-amber-400' : 'border-gray-200'} ${form.Avatar_url ? 'cursor-zoom-in' : ''}`}
+                    onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(form.Fullname, 'ff0000'); }}
+                  />
+                </div>
+                <div className="flex-1 grid grid-cols-2 gap-3">
+                  <div className="col-span-2 sm:col-span-1">{lbl('Họ tên', 'Fullname')}<input type="text" value={form.Fullname} disabled={dis} onChange={e => setForm({ Fullname: e.target.value })} className={inp('Fullname')} /></div>
+                  <div className="col-span-2 sm:col-span-1">{lbl('Tên gọi khác', 'Alt_name')}<input type="text" value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} className={inp('Alt_name')} /></div>
+                  <div>{lbl('Xưng hô', 'Gender')}
+                    <select value={form.Gender || ''} disabled={dis} onChange={e => setForm({ Gender: e.target.value })} className={inp('Gender')}>
+                      <option value="">Khác</option>
+                      <option value="male">Anh</option>
+                      <option value="female">Chị</option>
+                    </select>
+                  </div>
+                  <div>{lbl('Số điện thoại', 'Phone')}<input type="text" value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} className={inp('Phone')} /></div>
+                  <div className="col-span-2">{lbl('Email', 'Email')}<input type="text" value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} className={inp('Email')} /></div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">{lbl('Chức danh hiệp hội', 'Role')}<input type="text" value={form.Role} disabled={dis} onChange={e => setForm({ Role: e.target.value })} className={inp('Role')} /></div>
+                <div>{lbl('Chức vụ', 'Position')}<input type="text" value={form.Position} disabled={dis} onChange={e => setForm({ Position: e.target.value })} className={inp('Position')} /></div>
+                <div>{lbl('Công ty / đơn vị', 'Company')}<input type="text" value={form.Company} disabled={dis} onChange={e => setForm({ Company: e.target.value })} className={inp('Company')} /></div>
+                <div className="col-span-2">{lbl('Ghi chú', 'Note')}<input type="text" value={form.Note} disabled={dis} onChange={e => setForm({ Note: e.target.value })} className={inp('Note')} /></div>
+                <div className="col-span-2">
+                  {lbl('Link ảnh chân dung', 'Avatar_url')}
+                  <div className="flex gap-2">
+                    <input
+                      type="text" value={form.Avatar_url} disabled={dis || !avatarUnlocked}
+                      onChange={e => setForm({ Avatar_url: e.target.value })}
+                      placeholder={avatarUnlocked ? 'Dán link ảnh từ Thư viện Media' : 'Đang khóa — bấm ổ khóa bên phải để sửa'}
+                      className={inp('Avatar_url')}
+                    />
+                    <button
+                      type="button"
+                      disabled={dis}
+                      onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : askUnlockAvatar())}
+                      className={`shrink-0 w-[38px] rounded-lg border flex items-center justify-center transition-colors disabled:opacity-40 ${avatarUnlocked ? 'bg-amber-50 border-amber-400 text-amber-600 hover:bg-amber-100' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'}`}
+                      title={avatarUnlocked ? 'Khóa lại ảnh' : 'Mở khóa để sửa ảnh'}
+                      aria-label={avatarUnlocked ? 'Khóa lại ảnh' : 'Mở khóa để sửa ảnh'}
+                    >
+                      <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="sm:col-span-2 text-[13px] text-gray-500 border-t border-gray-100 pt-2 flex flex-wrap gap-x-4 gap-y-1">
-              <span>Đăng ký: {fmtTime(item.Registered_at)}</span>
-              <span>Check-in: {fmtTime(item.Checked_in_at)}</span>
-              <span>Thu tiền: {fmtTime(item.Paid_at)}</span>
-              <span>Thiệp: {INVITE_LABEL[item.Invite_status || 'todo']}{item.Invite_sent_at ? ` (${fmtTime(item.Invite_sent_at)})` : ''}</span>
+            <div className={card}>
+              {cardTitle('ph-ticket', 'Tư cách và Gala')}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  {lbl('Tư cách', 'Attendee_type')}
+                  <select value={form.Attendee_type || ''} disabled={disT} onChange={e => setForm({ Attendee_type: e.target.value })} className={inp('Attendee_type')}>
+                    <option value="">Chưa rõ</option>
+                    <option value="member">Hội viên</option>
+                    <option value="guest">Khách</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  {lbl('Dự Gala', 'Attend_gala')}
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 shrink-0 cursor-pointer">
+                      <input type="checkbox" className="w-4 h-4" checked={!!form.Attend_gala} disabled={disT} onChange={e => setForm({ Attend_gala: e.target.checked })} /> Có dự
+                    </label>
+                    <div className="flex-1 min-w-0">
+                      <input
+                        className={`${inp('Gala_fee')} font-mono`}
+                        inputMode="numeric"
+                        value={fmtFeeInput(form.Gala_fee)}
+                        disabled={disT || !form.Attend_gala}
+                        onChange={e => setForm({ Gala_fee: parseFeeInput(e.target.value) })}
+                        placeholder="Số tiền (0 = miễn phí)"
+                        aria-label="Số tiền Gala"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-[11.5px] font-bold uppercase tracking-wide text-gray-500">Thanh toán</span>
+                <PayCell item={live} />
+              </div>
             </div>
           </div>
 
-          <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 py-3 flex items-center justify-between gap-2">
-            <PayCell item={item} />
+          <div className="px-4 sm:px-5 py-2.5 border-t border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <button type="button" onClick={() => restore(allowed)} disabled={!isDirty || saving} className="px-3 py-1.5 rounded-lg text-sm font-semibold text-amber-700 hover:bg-amber-50 disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed flex items-center gap-1.5">
+              <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục tất cả
+            </button>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setModal(null)} disabled={saving} className="px-4 py-2 rounded border border-gray-300 text-gray-600 text-[15px] font-bold hover:bg-gray-100">Đóng</button>
-              <button type="button" onClick={onSave} disabled={saving || changed.length === 0} className="px-4 py-2 rounded bg-[#1e3a8a] text-white text-[15px] font-bold hover:bg-[#172554] disabled:opacity-40">Lưu</button>
+              <button type="button" onClick={closeModal} disabled={saving} className="px-4 py-1.5 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Đóng</button>
+              <button type="button" onClick={onSave} disabled={!isDirty || saving} className="px-5 py-1.5 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors">
+                {saving ? 'Đang lưu...' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
+              </button>
             </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderConfirmBox = () => {
+    if (!confirmBox) return null;
+    const danger = confirmBox.tone === 'danger';
+    const close = () => setConfirmBox(null);
+    return (
+      <div className="fixed inset-0 z-[95] bg-black/60 flex items-center justify-center p-4" onClick={close}>
+        <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
+          <div className="flex items-start gap-3">
+            <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${danger ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+              <i className={`ph text-xl ${danger ? 'ph-warning' : 'ph-lock-simple-open'}`}></i>
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-gray-800 m-0">{confirmBox.title}</h4>
+              <p className="text-sm text-gray-600 m-0 mt-1 leading-relaxed">{confirmBox.message}</p>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-5">
+            <button type="button" onClick={close} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Không</button>
+            <button
+              type="button"
+              onClick={() => { const fn = confirmBox.onConfirm; setConfirmBox(null); fn(); }}
+              className={`px-4 py-2 rounded-lg text-sm font-bold text-white ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-[#1e3a8a] hover:bg-[#172554]'}`}
+            >
+              {confirmBox.confirmLabel}
+            </button>
           </div>
         </div>
       </div>
@@ -707,16 +884,16 @@ export default function EventGuests() {
     const isPay = bulk === 'pay';
     const eligibleCount = isPay ? payEligible.length : inviteEligible.length;
     const skippedText = isPay
-      ? (bulkItems.length - payEligible.length > 0 ? `Bỏ qua ${bulkItems.length - payEligible.length} người (đã thu, miễn phí hoặc không dự Gala).` : '')
+      ? (bulkItems.length - payEligible.length > 0 ? `Bỏ qua ${bulkItems.length - payEligible.length} người (đã thanh toán, miễn phí hoặc không dự Gala).` : '')
       : (inviteSkipped.length > 0 ? `Bỏ qua ${inviteSkipped.length} người: ${summarizeSkipped(inviteSkipped)}.` : '');
-    const title = isPay ? 'Xác nhận đã thu tiền Gala' : bulk === 'invite' ? 'Gửi thiệp mời' : 'Bỏ khỏi hàng chờ gửi';
+    const title = isPay ? 'Xác nhận thanh toán Gala' : bulk === 'invite' ? 'Gửi thiệp mời' : 'Bỏ khỏi hàng chờ gửi';
     return (
       <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4" onClick={() => !saving && setBulk(null)}>
         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
           <h3 className="font-bold text-[17px] text-gray-800 mb-2">{title}</h3>
           {eligibleCount > 0 ? (
             isPay
-              ? <p className="text-[15px] text-gray-600">Xác nhận <b>{eligibleCount}</b> người đã thu, tổng <b>{fmtMoney(payTotal)}</b>.</p>
+              ? <p className="text-[15px] text-gray-600">Xác nhận <b>{eligibleCount}</b> người đã thanh toán, tổng <b>{fmtMoney(payTotal)}</b>.</p>
               : bulk === 'invite'
                 ? (
                   <p className="text-[15px] text-gray-600">
@@ -752,35 +929,32 @@ export default function EventGuests() {
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 bg-white rounded-xl border border-gray-100 shadow-sm p-3 sm:p-4 font-sans text-[15px]">
-      {/* Hàng 1: tiêu đề | tên sự kiện, số liệu, nút */}
+      {/* Hàng 1: tên sự kiện (dài thì cắt ...), số liệu, nút. Tên trang đã nằm trên thanh xanh phía trên */}
       <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-x-4 gap-y-2">
-        <h2 className="text-lg sm:text-xl font-bold text-[#1e3a8a] flex items-center gap-2 min-w-0 xl:flex-1">
-          <i className="ph ph-address-book text-2xl shrink-0"></i>
-          <span className="shrink-0">Danh sách tham gia</span>
-          <span className="text-gray-300 font-light shrink-0">|</span>
-          <span className="text-gray-600 font-semibold text-base truncate" title={eventTitle || eventId}>{eventTitle || eventId}</span>
-        </h2>
+        <div className="min-w-0 xl:flex-1 text-base font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis" title={eventTitle || eventId}>
+          {eventTitle || eventId}
+        </div>
         <div className="flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 shrink-0">
           {statCards.map(c => (
-            <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-3 rounded-lg">
+            <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
               <span className="block text-[12px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
-              <span className={`text-[17px] font-black font-mono leading-tight ${c.color}`}>{loading ? '...' : c.value}</span>
+              <span className={`text-[17px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? '...' : c.value}</span>
             </div>
           ))}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40">
+          <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap">
             <i className="ph ph-arrows-clockwise text-base"></i> Tải lại
           </button>
           {can('ticket.view') && (
-            <Link to={`/event/registrations/${eventId}`} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5">
+            <Link to={`/event/registrations/${eventId}`} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 whitespace-nowrap">
               <i className="ph ph-qr-code text-base"></i> Quản lý check-in
             </Link>
           )}
         </div>
       </div>
 
-      {/* Hàng 2: tìm kiếm, bộ lọc và thao tác trên các dòng đã chọn (luôn hiện, không làm nhảy trang) */}
+      {/* Hàng 2: tìm kiếm, bộ lọc; thao tác trên các dòng đã chọn chỉ hiện khi có chọn */}
       <div className="shrink-0 flex flex-wrap items-center gap-2">
         <div className="relative w-full md:w-[270px]">
           <i className="ph ph-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
@@ -800,8 +974,8 @@ export default function EventGuests() {
         <select value={galaFilter} onChange={e => setGalaFilter(e.target.value)} className={selectCls} aria-label="Lọc theo Gala">
           <option value="all">Mọi trạng thái Gala</option>
           <option value="gala">Dự Gala</option>
-          <option value="unpaid">Chưa thu</option>
-          <option value="paid">Đã thu</option>
+          <option value="unpaid">Chưa thanh toán</option>
+          <option value="paid">Đã thanh toán</option>
           <option value="free">Miễn phí</option>
           <option value="nogala">Không dự Gala</option>
         </select>
@@ -810,15 +984,17 @@ export default function EventGuests() {
           {Object.entries(INVITE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
 
-        <div className="flex flex-wrap items-center gap-2 pl-2 ml-1 border-l border-gray-200">
-          <span className={`text-[14px] font-bold ${nSel ? 'text-[#1e3a8a]' : 'text-gray-400'}`}>Đã chọn {nSel}</span>
-          {canPay && <button type="button" disabled={nSel === 0 || saving} onClick={() => setBulk('pay')} className={`${barBtn} bg-green-600 text-white hover:bg-green-700`}>Xác nhận thu</button>}
-          {canInvite && <button type="button" disabled={nSel === 0 || saving} onClick={() => setBulk('invite')} className={`${barBtn} bg-[#1e3a8a] text-white hover:bg-[#172554]`}>Gửi thiệp</button>}
-          {canInvite && <button type="button" disabled={nSel === 0 || saving} onClick={() => setBulk('unqueue')} className={`${barBtn} border border-gray-300 text-gray-600 bg-white hover:bg-gray-100`}>Bỏ chờ gửi</button>}
-          <button type="button" disabled={nSel === 0} onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"><i className="ph ph-x text-base"></i></button>
-        </div>
+        {nSel > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pl-2 ml-1 border-l border-gray-200">
+            <span className="text-[14px] font-bold text-[#1e3a8a]">Đã chọn {nSel}</span>
+            {canPay && <button type="button" disabled={saving} onClick={() => setBulk('pay')} className={`${barBtn} bg-green-600 text-white hover:bg-green-700`}>Xác nhận thu</button>}
+            {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('invite')} className={`${barBtn} bg-[#1e3a8a] text-white hover:bg-[#172554]`}>Gửi thiệp</button>}
+            {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('unqueue')} className={`${barBtn} border border-gray-300 text-gray-600 bg-white hover:bg-gray-100`}>Bỏ chờ gửi</button>}
+            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
+          </div>
+        )}
 
-        <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {filtered.length}/{registrations.length}</span>
+        <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {sorted.length}/{registrations.length}</span>
       </div>
 
       {error && <div className="shrink-0 bg-red-50 border border-red-100 text-red-600 text-sm rounded px-3 py-2">{error}</div>}
@@ -826,20 +1002,20 @@ export default function EventGuests() {
       <div className="flex-1 min-h-0 overflow-auto">
         <div className="md:hidden flex flex-col gap-2">
           {loading ? <div className="text-center text-base text-gray-400 py-8">Đang tải...</div>
-            : filtered.length > 0 ? filtered.map(renderCard)
+            : sorted.length > 0 ? sorted.map(renderCard)
               : <div className="text-center text-base text-gray-400 py-8">Không có khách phù hợp.</div>}
         </div>
 
         <table className="hidden md:table w-full table-fixed border-collapse text-left">
           <colgroup>
             <col style={{ width: '3%' }} />
-            <col style={{ width: '17%' }} />
-            <col style={{ width: '16%' }} />
-            <col style={{ width: '18%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '12%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '21%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '11%' }} />
             <col style={{ width: '10%' }} />
+            <col style={{ width: '7%' }} />
           </colgroup>
           <thead className="sticky top-0 z-10">
             <tr className="bg-blue-50 text-[#1e3a8a] text-[13px] uppercase tracking-wider border-b border-blue-100 select-none">
@@ -848,7 +1024,12 @@ export default function EventGuests() {
               <th className="py-2.5 px-2 font-bold">Liên hệ</th>
               <th className="py-2.5 px-2 font-bold">Chức danh / đơn vị</th>
               <th className="py-2.5 px-2 font-bold">Tư cách / Gala</th>
-              <th className="py-2.5 px-2 font-bold">Thanh toán</th>
+              <th className="py-2.5 px-2 font-bold">
+                <button type="button" onClick={cyclePaySort} title={paySortHint} className={`uppercase tracking-wider font-bold flex items-center gap-1 hover:text-[#172554] ${paySort ? 'text-[#172554]' : ''}`}>
+                  Thanh toán
+                  <i className={`ph text-sm ${paySort === 'unpaid' ? 'ph-sort-descending' : paySort === 'paid' ? 'ph-sort-ascending' : 'ph-arrows-down-up opacity-60'}`}></i>
+                </button>
+              </th>
               <th className="py-2.5 px-2 font-bold">Thiệp mời</th>
               <th className="py-2.5 px-2" />
             </tr>
@@ -856,7 +1037,7 @@ export default function EventGuests() {
           <tbody>
             {loading ? (
               <tr><td colSpan={8} className="text-center text-base text-gray-400 py-8">Đang tải...</td></tr>
-            ) : filtered.length > 0 ? filtered.map(renderRow) : (
+            ) : sorted.length > 0 ? sorted.map(renderRow) : (
               <tr><td colSpan={8} className="text-center text-base text-gray-400 py-8">Không có khách phù hợp.</td></tr>
             )}
           </tbody>
@@ -865,6 +1046,7 @@ export default function EventGuests() {
 
       {renderModal()}
       {renderBulkDialog()}
+      {renderConfirmBox()}
 
       {viewImage && (
         <div className="fixed inset-0 z-[90] bg-black/80 flex flex-col items-center justify-center p-4 cursor-zoom-out" onClick={() => setViewImage(null)}>
