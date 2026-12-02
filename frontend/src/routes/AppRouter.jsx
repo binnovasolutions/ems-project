@@ -8,6 +8,7 @@ import EventList from '../pages/Event/EventList';
 import EventCreate from '../pages/Event/EventCreate';
 import EventDetail from '../pages/Event/EventDetail';
 import EventRegistrations from '../pages/Event/EventRegistrations';
+import EventGuests from '../pages/Event/EventGuests';
 import EventLedScreen from '../pages/Event/EventLedScreen';
 import EventQrScanner from '../pages/Event/EventQrScanner';
 import EventQuickWelcome from '../pages/Event/EventQuickWelcome';
@@ -67,6 +68,8 @@ const AppRouter = () => {
         {/* Chào mừng nhanh (khách VIP không đăng ký) — quyền led.use */}
         <Route path="event/quick-welcome/:id" element={<RequirePerm perm={['led.use']}><EventQuickWelcome /></RequirePerm>} />
         <Route path="event/registrations/:id" element={<RequirePerm perm={['ticket.view']}><EventRegistrations /></RequirePerm>} />
+        {/* Khách mời (trước ngày lễ): xem, sửa trên dòng, thu tiền Gala — cần quyền sửa thông tin hoặc thu tiền */}
+        <Route path="event/guests/:id" element={<RequirePerm perm={['ticket.edit', 'ticket.pay']}><EventGuests /></RequirePerm>} />
 
         {/* Quản trị: chỉ admin */}
         <Route path="admin/media" element={<RequirePerm perm={['media.manage']}><MediaLibrary /></RequirePerm>} />

@@ -59,7 +59,7 @@ export const apiService = {
 
       // 5. Xử lý lỗi logic thường
       if (resData.status === 'failed') {
-        return { success: false, error: resData.message || 'Lấy dữ liệu thất bại từ máy chủ.' };
+        return { success: false, error: resData.message || 'Lấy dữ liệu thất bại từ máy chủ.', code: resData.error_code || null };
       }
 
       // 6. Trả dữ liệu sạch sẽ về

@@ -312,6 +312,14 @@ export default function EventList() {
                           <i className="ph ph-users-three text-base"></i> Danh sách
                         </Link>
                       )}
+                      {can('ticket.edit', 'ticket.pay') && (
+                        <Link
+                          to={`/event/guests/${item.Event_id}`}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-green-700 bg-green-700 text-white rounded-md text-[12px] font-bold whitespace-nowrap"
+                        >
+                          <i className="ph ph-address-book text-base"></i> Khách mời
+                        </Link>
+                      )}
                       {can('event.edit') && (
                         <Link
                           to={`/event/${item.id}`}
@@ -427,14 +435,24 @@ export default function EventList() {
                       <td className="py-3 px-2 truncate text-center">{renderStatusEvent(item.Status_event)}</td>
 
                       <td className="py-3 px-2 text-center">
-                        {can('ticket.view') && (
-                          <Link 
-                            to={`/event/registrations/${item.Event_id}`} 
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
-                          >
-                            <i className="ph ph-users-three text-sm"></i> Danh sách
-                          </Link>
-                        )}
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {can('ticket.view') && (
+                            <Link
+                              to={`/event/registrations/${item.Event_id}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                            >
+                              <i className="ph ph-users-three text-sm"></i> Danh sách
+                            </Link>
+                          )}
+                          {can('ticket.edit', 'ticket.pay') && (
+                            <Link
+                              to={`/event/guests/${item.Event_id}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-green-700 text-green-700 bg-white hover:bg-green-700 hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
+                            >
+                              <i className="ph ph-address-book text-sm"></i> Khách mời
+                            </Link>
+                          )}
+                        </div>
                       </td>
 
                       <td className="py-3 px-2 text-center">

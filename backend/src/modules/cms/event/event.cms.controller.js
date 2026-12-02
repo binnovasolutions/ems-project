@@ -102,7 +102,7 @@ class EventCmsController {
       return res.json({ status: 'success', error_code: null, message: 'Cập nhật thông tin thành công', data: result });
     } catch (error) {
       logger.error('❌ [CMS EVENT] Lỗi updateParticipantInfo:', error.message);
-      return res.status(error.status || 500).json({ status: 'failed', message: error.message });
+      return res.status(error.status || 500).json({ status: 'failed', error_code: error.errorCode || null, message: error.message });
     }
   }
 

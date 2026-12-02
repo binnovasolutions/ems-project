@@ -544,13 +544,13 @@ export default function EventRegistrations() {
       }
 
       if (ticketChanged.length > 0) {
-        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, {
-          Ticket_id: item.Ticket_id,
-          Attendee_type: form.Attendee_type || null,
-          Attend_gala: form.Attend_gala,
-          Gala_fee: Number(form.Gala_fee) || 0,
-          Paid: form.Attend_gala ? form.Paid : false
-        });
+        // Chỉ gửi trường đã đổi: gửi cả 4 trường sẽ đè lên thay đổi người khác vừa lưu (vd xác nhận thu tiền)
+        const ticketBody = { Ticket_id: item.Ticket_id };
+        if (ticketChanged.includes('Attendee_type')) ticketBody.Attendee_type = form.Attendee_type || null;
+        if (ticketChanged.includes('Attend_gala')) ticketBody.Attend_gala = form.Attend_gala;
+        if (ticketChanged.includes('Gala_fee')) ticketBody.Gala_fee = Number(form.Gala_fee) || 0;
+        if (ticketChanged.includes('Paid')) ticketBody.Paid = form.Attend_gala ? form.Paid : false;
+        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, ticketBody);
         if (!res?.success) {
           showToast(res?.error || 'Cập nhật vé thất bại', 'error');
           return;

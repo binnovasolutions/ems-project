@@ -309,7 +309,8 @@ class EventCmsService {
       if (phone.startsWith('84') && phone.length === 11) phone = '0' + phone.slice(2);
       if (phone && !/^0[0-9]{9}$/.test(phone)) throw fail('Số điện thoại chưa hợp lệ');
       if (phone) {
-        // trùng SĐT với người khác trong cùng sự kiện thì từ chối
+        // trùng SĐT với người khác trong cùng sự kiện: BTC vẫn được lưu (vd trợ lý đăng ký hộ sếp) nhưng phải xác nhận
+        // (body.Confirm_duplicate === true); form đăng ký công khai vẫn chặn trùng ở hàm dang_ky_khach.
         const { data: sameEvent, error: dErr } = await supabase
           .from('event_ticket')
           .select('Participant_id')
@@ -320,12 +321,16 @@ class EventCmsService {
         if (otherCodes.length > 0) {
           const { data: dup, error: pErr } = await supabase
             .from('participant')
-            .select('Participant_code')
+            .select('Participant_code, Fullname')
             .eq('Phone', phone)
             .in('Participant_code', otherCodes)
             .limit(1);
           if (pErr) throw pErr;
-          if (dup && dup.length > 0) throw fail('SĐT này đã được đăng ký cho một người khác trong sự kiện.');
+          if (dup && dup.length > 0 && body.Confirm_duplicate !== true) {
+            const e = fail(`SĐT này đang thuộc về ${dup[0].Fullname || 'người khác'} (${dup[0].Participant_code}) trong sự kiện.`, 409);
+            e.errorCode = 'PHONE_DUPLICATE';
+            throw e;
+          }
         }
       }
       patch.Phone = phone || null;
@@ -415,6 +420,12 @@ class EventCmsService {
     }
 
     if (!attendGala) {
+      // Đã thu tiền thì không được bỏ dự Gala ngầm (sẽ xóa mất dấu khoản đã nhận): phải hủy xác nhận thu trước (Paid: false)
+      if (current.Paid_at && body.Paid !== false) {
+        const err = new Error('Khách đã được xác nhận thu tiền Gala. Hãy hủy xác nhận thu trước khi bỏ dự Gala.');
+        err.status = 409;
+        throw err;
+      }
       patch.Gala_fee = 0;
       patch.Paid_at = null;
     }
