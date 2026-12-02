@@ -722,9 +722,11 @@ export default function EventGuests() {
     const disT = !canPay;
 
     const inp = (k) => `w-full border rounded-lg px-3 py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'}`;
-    const lbl = (label, k) => (
-      <div className="flex items-center justify-between mb-1.5 h-4">
-        <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
+    // hint: thông báo ngắn nằm cạnh nhãn (cùng hàng) để hiện/ẩn không làm cửa sổ nhảy
+    const lbl = (label, k, hint) => (
+      <div className="flex items-center justify-between gap-2 mb-1.5 h-4">
+        <span className={`shrink-0 text-[11px] font-bold uppercase tracking-wide ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
+        {hint ? <span title={hint.text} className={`flex-1 min-w-0 truncate text-[11px] font-semibold ${hint.cls}`}>{hint.text}</span> : <span className="flex-1" />}
         {isChanged(k) && (
           <button type="button" onClick={() => restore([k])} className="shrink-0 text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-0.5" title="Trả về giá trị ban đầu">
             <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục
@@ -808,7 +810,10 @@ export default function EventGuests() {
                 <div>{lbl('Công ty / đơn vị', 'Company')}<input type="text" value={form.Company} disabled={dis} onChange={e => setForm({ Company: e.target.value })} className={inp('Company')} /></div>
                 <div className="col-span-2">{lbl('Ghi chú', 'Note')}<input type="text" value={form.Note} disabled={dis} onChange={e => setForm({ Note: e.target.value })} className={inp('Note')} /></div>
                 <div className="col-span-2">
-                  {lbl('Link ảnh chân dung', 'Avatar_url')}
+                  {lbl('Link ảnh chân dung', 'Avatar_url', avatarCheck && {
+                    text: avatarCheck.status === 'checking' ? 'Đang kiểm tra ảnh…' : describeImageCheck(avatarCheck),
+                    cls: avatarCheck.status === 'bad' ? 'text-red-600' : avatarCheck.status === 'ok' ? (Math.min(avatarCheck.w, avatarCheck.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600') : 'text-gray-400'
+                  })}
                   <div className="flex gap-2">
                     <input
                       type="text" value={form.Avatar_url} disabled={dis || !avatarUnlocked}
@@ -827,11 +832,6 @@ export default function EventGuests() {
                       <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
                     </button>
                   </div>
-                  {avatarCheck && (
-                    <div className={`mt-1.5 text-[12px] ${avatarCheck.status === 'bad' ? 'text-red-600' : avatarCheck.status === 'ok' ? (Math.min(avatarCheck.w, avatarCheck.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600') : 'text-gray-400'}`}>
-                      {avatarCheck.status === 'checking' ? 'Đang kiểm tra ảnh…' : describeImageCheck(avatarCheck)}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

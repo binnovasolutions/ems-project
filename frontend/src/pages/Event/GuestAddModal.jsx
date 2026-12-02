@@ -152,6 +152,17 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
             const note = rowNote(r);
             const nameBad = showErrors && String(r.Fullname).trim().length < 2 && !isBlank(r);
             const link = String(r.Avatar_url).trim();
+            // Nội dung dòng thông báo cố định của hàng: lỗi của dòng (đỏ) ưu tiên, nếu không thì kết quả kiểm tra ảnh
+            const hardNote = note && note !== 'Đang kiểm tra ảnh…' ? note : null;
+            let statusLine = { text: '', cls: '' };
+            if (hardNote) statusLine = { text: `Dòng ${idx + 1}: ${hardNote}`, cls: 'text-red-600' };
+            else if (link) {
+              const checking = r.img?.status === 'checking' || !r.img;
+              statusLine = {
+                text: checking ? 'Đang kiểm tra ảnh…' : describeImageCheck(r.img),
+                cls: checking ? 'text-gray-400' : r.img.status === 'bad' ? 'text-red-600' : (Math.min(r.img.w, r.img.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600')
+              };
+            }
             return (
               <div key={r._id} className={`px-4 sm:px-5 py-3 border-b border-gray-100 ${idx % 2 === 0 ? 'bg-white' : 'bg-blue-50/50'} ${note ? 'shadow-[inset_3px_0_0_#ef4444]' : ''}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -183,25 +194,27 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
                   <input className={`${cls} flex-1 min-w-[180px]`} value={r.Role} onChange={e => patchRow(r._id, { Role: e.target.value })} placeholder="Chức danh hiệp hội" aria-label="Chức danh hiệp hội" />
                   <input className={`${cls} flex-1 min-w-[160px]`} value={r.Position} onChange={e => patchRow(r._id, { Position: e.target.value })} placeholder="Chức vụ" aria-label="Chức vụ" />
                   <input className={`${cls} flex-1 min-w-[180px]`} value={r.Company} onChange={e => patchRow(r._id, { Company: e.target.value })} placeholder="Công ty / đơn vị" aria-label="Công ty hoặc đơn vị" />
-                  <div className="flex-[2] min-w-[300px]">
-                    <div className="flex items-center gap-2">
-                      {r.img?.status === 'ok' && <img src={link} alt="" className="w-9 h-9 rounded-full object-cover border border-gray-200 shrink-0" />}
-                      <input
-                        className={`${cls} ${r.img?.status === 'bad' ? bad : ''}`} value={r.Avatar_url}
-                        onChange={e => setLink(r._id, e.target.value)}
-                        onBlur={() => { if (link && !r.img) runImageCheck(r._id, link, 0); }}
-                        placeholder="Link ảnh chân dung (https://...)" aria-label="Link ảnh chân dung"
-                      />
-                    </div>
-                    {link && (
-                      <div className={`mt-1 text-[12px] ${r.img?.status === 'bad' ? 'text-red-600' : r.img?.status === 'ok' ? (Math.min(r.img.w, r.img.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600') : 'text-gray-400'}`}>
-                        {r.img?.status === 'checking' || !r.img ? 'Đang kiểm tra ảnh…' : describeImageCheck(r.img)}
-                      </div>
-                    )}
+                  <div className="flex-[2] min-w-[300px] flex items-center gap-2">
+                    {/* chỗ giữ sẵn cho ảnh nhỏ: có ảnh hay chưa thì ô nhập cũng không bị xô ngang */}
+                    <span className="w-9 h-9 shrink-0">
+                      {r.img?.status === 'ok' && <img src={link} alt="" className="w-9 h-9 rounded-full object-cover border border-gray-200" />}
+                    </span>
+                    <input
+                      className={`${cls} ${r.img?.status === 'bad' ? bad : ''}`} value={r.Avatar_url}
+                      onChange={e => setLink(r._id, e.target.value)}
+                      onBlur={() => { if (link && !r.img) runImageCheck(r._id, link, 0); }}
+                      placeholder="Link ảnh chân dung (https://...)" aria-label="Link ảnh chân dung"
+                    />
                   </div>
                 </div>
 
-                {note && note !== 'Đang kiểm tra ảnh…' && <div className="mt-1.5 pl-8 text-[13px] font-semibold text-red-600">Dòng {idx + 1}: {note}</div>}
+                {/* Một dòng thông báo luôn chiếm sẵn chỗ (lỗi của dòng, hoặc kết quả kiểm tra ảnh) nên hiện/ẩn không làm cửa sổ nhảy */}
+                <div
+                  title={statusLine.text}
+                  className={`mt-1 pl-8 h-4 text-[12.5px] leading-4 font-semibold truncate ${statusLine.cls}`}
+                >
+                  {statusLine.text}
+                </div>
               </div>
             );
           })}
