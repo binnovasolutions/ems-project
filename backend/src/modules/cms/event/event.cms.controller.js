@@ -106,6 +106,17 @@ class EventCmsController {
     }
   }
 
+  async addGuests(req, res) {
+    try {
+      const { Event_id, guests, confirm_duplicates } = req.body;
+      const result = await eventCmsService.addGuests(Event_id, guests, confirm_duplicates === true);
+      return res.json({ status: 'success', error_code: null, message: `Đã thêm ${result.length} khách`, data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi addGuests:', error.message);
+      return res.status(error.status || 500).json({ status: 'failed', error_code: error.errorCode || null, message: error.message, details: error.details || null });
+    }
+  }
+
   async queueInvites(req, res) {
     try {
       const { Ticket_ids, action } = req.body;

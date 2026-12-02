@@ -3,6 +3,7 @@ const supabase = require('../../../database/supabaseClient');
 const logger = require('../../../core/utils/logger');
 const ttsHelper = require('../../../core/utils/tts.helper');
 const { INVITE_ACTIONS, classifyInvite } = require('./invite.rules');
+const { cleanGuest, randomCode } = require('./guest.rules');
 
 class EventCmsService {
 
@@ -376,6 +377,104 @@ class EventCmsService {
   }
 
   /**
+   * Thêm nhanh nhiều khách do Ban tổ chức nhập (quyền ticket.add): tạo participant + vé trong một lượt.
+   * - Mã vé cùng kiểu với form đăng ký web (IC-JCIKH27-XXXXXX), Ticket_id = Participant_code.
+   * - Có dòng sai thì từ chối cả lượt (400, details.rowErrors), không ghi gì.
+   * - Trùng SĐT với người đã có trong sự kiện, hoặc giữa các dòng với nhau: 409 PHONE_DUPLICATE kèm details.duplicates,
+   *   chỉ ghi khi confirmDuplicates === true (BTC được trùng có chủ đích, form công khai vẫn chặn).
+   * Trả về các vé vừa tạo, cùng hình dạng getTicketList().
+   */
+  async addGuests(eventId, guests, confirmDuplicates = false) {
+    const fail = (msg, status = 400, extra = {}) => { const e = new Error(msg); e.status = status; Object.assign(e, extra); return e; };
+    if (!eventId) throw fail('Thiếu mã sự kiện');
+    if (!Array.isArray(guests) || guests.length === 0) throw fail('Chưa có khách nào để thêm');
+    if (guests.length > 200) throw fail('Mỗi lần thêm tối đa 200 khách');
+
+    const { data: ev, error: evErr } = await supabase.from('event').select('Event_id').eq('Event_id', eventId).maybeSingle();
+    if (evErr) throw evErr;
+    if (!ev) throw fail('Không tìm thấy sự kiện', 404);
+
+    const rows = [];
+    const rowErrors = [];
+    guests.forEach((g, i) => {
+      const r = cleanGuest(g);
+      if (r.error) rowErrors.push({ row: i, error: r.error }); else rows.push({ ...r.value, _row: i });
+    });
+    if (rowErrors.length > 0) throw fail('Có dòng chưa hợp lệ', 400, { details: { rowErrors } });
+
+    // Trùng SĐT: với người đã có trong sự kiện, và giữa các dòng đang thêm
+    const duplicates = [];
+    const phones = [...new Set(rows.map(r => r.Phone).filter(Boolean))];
+    if (phones.length > 0) {
+      const { data: tickets, error: tErr } = await supabase.from('event_ticket').select('Participant_id').eq('Event_id', eventId);
+      if (tErr) throw tErr;
+      const codes = (tickets || []).map(t => t.Participant_id);
+      if (codes.length > 0) {
+        const { data: same, error: sErr } = await supabase
+          .from('participant').select('Participant_code, Fullname, Phone').in('Participant_code', codes).in('Phone', phones);
+        if (sErr) throw sErr;
+        (same || []).forEach(p => {
+          rows.filter(r => r.Phone === p.Phone).forEach(r => duplicates.push({ row: r._row, phone: p.Phone, with: `${p.Fullname} (${p.Participant_code})` }));
+        });
+      }
+    }
+    const firstRowOfPhone = {};
+    rows.forEach(r => {
+      if (!r.Phone) return;
+      if (firstRowOfPhone[r.Phone] === undefined) firstRowOfPhone[r.Phone] = r._row;
+      else duplicates.push({ row: r._row, phone: r.Phone, with: `dòng ${firstRowOfPhone[r.Phone] + 1} trong danh sách đang thêm` });
+    });
+    if (duplicates.length > 0 && !confirmDuplicates) {
+      throw fail('Có số điện thoại trùng, cần xác nhận mới thêm', 409, { errorCode: 'PHONE_DUPLICATE', details: { duplicates } });
+    }
+
+    // Sinh mã không trùng với mã đã có
+    const used = new Set();
+    for (const r of rows) {
+      for (let tries = 0; tries < 20; tries += 1) {
+        const code = randomCode(eventId);
+        if (used.has(code)) continue;
+        const { data: hit, error: hErr } = await supabase.from('participant').select('Participant_code').eq('Participant_code', code).maybeSingle();
+        if (hErr) throw hErr;
+        if (!hit) { used.add(code); r._code = code; break; }
+      }
+      if (!r._code) throw fail('Không sinh được mã vé, thử lại sau', 500);
+    }
+
+    const participantRows = rows.map(r => ({
+      Participant_code: r._code, Fullname: r.Fullname, Alt_name: r.Alt_name, Phone: r.Phone, Email: r.Email,
+      Avatar_url: r.Avatar_url, Gender: r.Gender, Role: r.Role, Company: r.Company, Position: r.Position, Note: r.Note
+    }));
+    const { data: insertedPeople, error: pErr } = await supabase.from('participant').insert(participantRows).select('*');
+    if (pErr) throw pErr;
+
+    const ticketRows = rows.map(r => ({
+      Ticket_id: r._code, Event_id: eventId, Participant_id: r._code, Status_ticket: 'registered',
+      Attendee_type: r.Attendee_type, Attend_gala: r.Attend_gala, Gala_fee: r.Gala_fee
+    }));
+    const { data: insertedTickets, error: tkErr } = await supabase.from('event_ticket').insert(ticketRows).select('*');
+    if (tkErr) {
+      // Lỡ tạo vé thất bại thì dọn lại người vừa tạo, tránh mồ côi không có vé
+      await supabase.from('participant').delete().in('Participant_code', rows.map(r => r._code));
+      throw tkErr;
+    }
+
+    return insertedTickets.map(t => {
+      const p = insertedPeople.find(x => x.Participant_code === t.Participant_id) || {};
+      return {
+        ticket_record_id: t.id, Ticket_id: t.Ticket_id, Participant_id: t.Participant_id,
+        Status_ticket: t.Status_ticket, Registered_at: t.Registered_at, Checked_in_at: t.Checked_in_at,
+        Attendee_type: t.Attendee_type || null, Attend_gala: !!t.Attend_gala, Gala_fee: t.Gala_fee || 0, Paid_at: t.Paid_at || null,
+        Invite_status: t.Invite_status || 'todo', Invite_sent_at: t.Invite_sent_at || null,
+        Invite_links: Array.isArray(t.Invite_links) ? t.Invite_links : [],
+        participant_record_id: p.id || null, Fullname: p.Fullname || null, Alt_name: p.Alt_name || null, Role: p.Role || null,
+        Avatar_url: p.Avatar_url || null, Keyword: p.Keyword || null, Company: p.Company || null, Position: p.Position || null,
+        Gender: p.Gender || null, Phone: p.Phone || null, Email: p.Email || null, Note: p.Note || null
+      };
+    });
+  }
+
+  /**
    * Xếp hàng / bỏ khỏi hàng chờ / gửi lại thiệp mời (quyền ticket.invite). Chưa gửi đi: luồng n8n sau này
    * chỉ lấy các vé 'queued', từng vé một. Server tự quyết vé nào đủ điều kiện (xem classifyInvite).
    * action: 'queue' (todo|error -> queued), 'resend' (done -> queued, chỉ 1 vé mỗi lần), 'unqueue' (queued -> todo).
@@ -420,7 +519,11 @@ class EventCmsService {
         .in('Ticket_id', okIds)
         .in('Invite_status', INVITE_ACTIONS[action].from)
         .select('Ticket_id, Invite_status');
-      if (error) throw error;
+      if (error) {
+        // 23514 = vi phạm ràng buộc kiểm tra: cơ sở dữ liệu chưa cho phép giá trị 'queued'
+        if (error.code === '23514') throw fail('Chưa bật trạng thái "Chờ gửi" trong cơ sở dữ liệu. Hãy chạy file SQL 2026-12-02-thiep-hang-cho.sql trong Supabase.', 500);
+        throw error;
+      }
       changed = data || [];
       const changedIds = new Set(changed.map(c => c.Ticket_id));
       okIds.filter(i => !changedIds.has(i)).forEach(i => skipped.push({ Ticket_id: i, reason: 'vừa có người khác đổi trạng thái' }));

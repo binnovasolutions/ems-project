@@ -8,14 +8,13 @@ import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
+import { GALA_FEE_DEFAULT, fmtFeeInput, parseFeeInput } from '../../utils/guestFee';
+import { checkImageUrl, describeImageCheck, MIN_AVATAR_SIDE } from '../../utils/imageCheck';
+import GuestAddModal from './GuestAddModal';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 const GENDER_TITLE = { male: 'Nam', female: 'Nữ' };
 const GENDER_DOT = { male: 'bg-blue-500', female: 'bg-pink-500' }; // khác / chưa rõ: xám
-// Giá mặc định khi tick "Dự Gala": giữ khớp với hằng FEE ở js/form.js của trang web đăng ký. BTC sửa lại được (0 = miễn phí).
-const GALA_FEE_DEFAULT = { member: 450000, guest: 500000 };
-// Dấu ngăn cách hàng nghìn khi nhập số tiền: 'en-US' = dấu phẩy (450,000); đổi 'vi-VN' để dùng dấu chấm (450.000).
-const FEE_INPUT_LOCALE = 'en-US';
 // Đổi thành true khi luồng n8n gửi thiệp đã chạy: lúc đó thông báo không còn nhắc "chưa gửi đi".
 const INVITE_SENDER_READY = false;
 
@@ -64,14 +63,6 @@ const toPayload = (k, v) => {
 const draftFrom = (item) => Object.fromEntries(ALL_KEYS.map(k => [k, k === 'Attend_gala' ? !!item[k] : (item[k] ?? '')]));
 
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
-const fmtFeeInput = (v) => {
-  const d = String(v ?? '').replace(/\D/g, '');
-  return d === '' ? '' : Number(d).toLocaleString(FEE_INPUT_LOCALE);
-};
-const parseFeeInput = (s) => {
-  const d = String(s).replace(/\D/g, '').slice(0, 8);
-  return d === '' ? '' : Number(d);
-};
 const fmtTime = (iso) => {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -133,6 +124,9 @@ export default function EventGuests() {
   const [avatarUnlocked, setAvatarUnlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
+  const canAdd = can('ticket.add');
+  const [addOpen, setAddOpen] = useState(false);
+  const [avatarCheck, setAvatarCheck] = useState(null); // kết quả kiểm tra link ảnh đang sửa trong cửa sổ chi tiết
   const [bulk, setBulk] = useState(null); // 'pay' | 'invite' | 'unqueue'
   const [viewImage, setViewImage] = useState(null); // { url, name }
   const [confirmBox, setConfirmBox] = useState(null); // { title, message, confirmLabel, tone, onConfirm }
@@ -145,6 +139,25 @@ export default function EventGuests() {
     toastTimer.current = setTimeout(() => setToast(null), undo ? 9000 : ms);
   };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  // Link ảnh đang sửa trong cửa sổ chi tiết: kiểm tra ảnh có tải/hiển thị được không (chờ 500ms sau lần gõ cuối)
+  const modalLink = modal ? String(modal.form.Avatar_url || '').trim() : '';
+  const modalOrigLink = modal ? String(modal.orig.Avatar_url || '').trim() : '';
+  const modalOpen = !!modal;
+  useEffect(() => {
+    if (!modalOpen || !modalLink || modalLink === modalOrigLink) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAvatarCheck(null);
+      return undefined;
+    }
+    let alive = true;
+    setAvatarCheck({ url: modalLink, status: 'checking' });
+    const t = setTimeout(async () => {
+      const r = await checkImageUrl(modalLink);
+      if (alive) setAvatarCheck({ url: modalLink, status: r.ok ? 'ok' : 'bad', ...r });
+    }, 500);
+    return () => { alive = false; clearTimeout(t); };
+  }, [modalOpen, modalLink, modalOrigLink]);
 
   // Esc đóng ảnh phóng to
   useEffect(() => {
@@ -714,12 +727,17 @@ export default function EventGuests() {
     const card = 'bg-blue-50/80 border border-blue-200 rounded-xl p-4 space-y-4';
 
     const onSave = async () => {
+      // Đổi link ảnh thì phải tải thật được thành ảnh mới cho lưu
+      if (changedKeys.includes('Avatar_url')) {
+        const r = await checkImageUrl(form.Avatar_url);
+        if (!r.ok) { showToast(`Link ảnh không dùng được: ${r.reason}`, 'error', null, 5000); return; }
+      }
       if (await saveChanges(live, form, allowed)) { closeModalForce(); showToast('Đã lưu', 'success'); }
     };
     const closeModalForce = () => { setModal(null); setAvatarUnlocked(false); };
     const askUnlockAvatar = () => setConfirmBox({
       title: 'Thay ảnh chân dung?',
-      message: 'Ảnh do người đăng ký tự gửi. Bạn xác nhận muốn thay ảnh và đã lấy link ảnh mới (ví dụ từ Thư viện Media)?',
+      message: 'Ảnh do người đăng ký tự gửi. Bạn xác nhận muốn thay ảnh và đã lấy link ảnh mới?',
       confirmLabel: 'Đã có link, mở khóa',
       tone: 'primary',
       onConfirm: () => setAvatarUnlocked(true)
@@ -784,8 +802,8 @@ export default function EventGuests() {
                     <input
                       type="text" value={form.Avatar_url} disabled={dis || !avatarUnlocked}
                       onChange={e => setForm({ Avatar_url: e.target.value })}
-                      placeholder={avatarUnlocked ? 'Dán link ảnh từ Thư viện Media' : 'Đang khóa — bấm ổ khóa bên phải để sửa'}
-                      className={inp('Avatar_url')}
+                      placeholder={avatarUnlocked ? 'Dán link ảnh (https://...)' : 'Đang khóa — bấm ổ khóa bên phải để sửa'}
+                      className={`${inp('Avatar_url')} ${avatarCheck?.status === 'bad' ? '!border-red-400 !bg-red-50' : ''}`}
                     />
                     <button
                       type="button"
@@ -798,6 +816,11 @@ export default function EventGuests() {
                       <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
                     </button>
                   </div>
+                  {avatarCheck && (
+                    <div className={`mt-1.5 text-[12px] ${avatarCheck.status === 'bad' ? 'text-red-600' : avatarCheck.status === 'ok' ? (Math.min(avatarCheck.w, avatarCheck.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600') : 'text-gray-400'}`}>
+                      {avatarCheck.status === 'checking' ? 'Đang kiểm tra ảnh…' : describeImageCheck(avatarCheck)}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1002,6 +1025,12 @@ export default function EventGuests() {
           </div>
         )}
 
+        {canAdd && (
+          <button type="button" onClick={() => setAddOpen(true)} className="h-9 px-3 rounded bg-green-600 text-white text-[14px] font-bold hover:bg-green-700 flex items-center gap-1.5 whitespace-nowrap">
+            <i className="ph ph-user-plus text-base"></i> Thêm khách
+          </button>
+        )}
+
         <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {sorted.length}/{registrations.length}</span>
       </div>
 
@@ -1053,6 +1082,17 @@ export default function EventGuests() {
       </div>
 
       {renderModal()}
+      {addOpen && (
+        <GuestAddModal
+          eventId={eventId}
+          onClose={() => setAddOpen(false)}
+          onAdded={(added) => {
+            setRegistrations(prev => [...added, ...prev.filter(r => !added.some(a => a.Ticket_id === r.Ticket_id))]);
+            setAddOpen(false);
+            showToast(`Đã thêm ${added.length} khách`, 'success');
+          }}
+        />
+      )}
       {renderBulkDialog()}
       {renderConfirmBox()}
 
