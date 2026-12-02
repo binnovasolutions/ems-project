@@ -70,6 +70,11 @@ const fmtTime = (iso) => {
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
+// Bản ngắn (không có năm) cho chỗ hẹp, vd dòng phụ trong cột Thiệp mời
+const fmtTimeShort = (iso) => {
+  const full = fmtTime(iso);
+  return full === '-' ? full : full.slice(0, -5);
+};
 
 // none = không dự Gala; free = dự Gala, số tiền 0 (vd nhà tài trợ); paid / unpaid = có thu tiền
 const payState = (r) => {
@@ -95,9 +100,14 @@ const validate = (draft, keys) => {
 };
 
 // Cỡ chung cho nút / nhãn trạng thái ở các cột Thanh toán và Thiệp mời (cùng rộng, cùng cao)
-const PILL = 'inline-flex items-center justify-center h-8 w-[7.5rem] rounded text-[13px] font-bold whitespace-nowrap';
-// Khoảng trống bằng n dòng phụ (cao 16px + khe 2px), để nhãn chính căn giữa dòng dù có dòng phụ phía dưới
-const Spacer = ({ lines }) => (lines > 0 ? <span aria-hidden="true" className="block shrink-0" style={{ height: lines * 18 - 2 }} /> : null);
+const PILL = 'inline-flex items-center justify-center h-7 w-[6.5rem] rounded text-[12.5px] font-bold whitespace-nowrap';
+// Dòng phụ (giờ, Bỏ chờ, Gửi lại) treo ngay dưới nhãn chính và KHÔNG tính vào chiều cao ô, nên đổi trạng thái
+// (Thanh toán, Gửi thiệp...) không làm hàng đổi chiều cao; nhãn chính luôn nằm đúng giữa hàng.
+const Extra = ({ children }) => (
+  <div className="absolute left-0 right-0 top-full mt-0.5 flex items-center justify-center gap-2 text-[12px] leading-4 text-gray-400 whitespace-nowrap">{children}</div>
+);
+// Chiều cao cố định của mỗi hàng ở bảng (đủ chỗ cho nhãn chính và dòng phụ bên dưới)
+const ROW_H = 'h-[84px]';
 
 const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
 const selectCls = 'border border-gray-300 rounded px-2 h-8 text-[13px] bg-white';
@@ -454,14 +464,15 @@ export default function EventGuests() {
     if (s === 'free') return <span className={`${PILL} bg-purple-100 text-purple-700`}>Không thu</span>;
     if (s === 'paid') {
       return (
-        <div className={inline ? 'flex flex-row items-center gap-3' : 'flex flex-col items-center gap-0.5'}>
-          {!inline && <Spacer lines={1} />}
+        <div className={inline ? 'flex flex-row items-center gap-3' : 'relative flex justify-center'}>
           {canPay ? (
             <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className={`${PILL} bg-green-600 text-white hover:bg-green-700 active:scale-95 disabled:opacity-40`}>Đã thanh toán</button>
           ) : (
             <span className={`${PILL} bg-green-100 text-green-700`}>Đã thanh toán</span>
           )}
-          <span className="text-[12px] leading-4 text-gray-400 whitespace-nowrap">{fmtTime(item.Paid_at)}</span>
+          {inline
+            ? <span className="text-[12px] leading-4 text-gray-400 whitespace-nowrap">{fmtTime(item.Paid_at)}</span>
+            : <Extra>{fmtTime(item.Paid_at)}</Extra>}
         </div>
       );
     }
@@ -478,13 +489,10 @@ export default function EventGuests() {
     const st = item.Invite_status || 'todo';
     const noEmail = !text(item.Email);
     const showBadge = !(st === 'todo' && canInvite);
-    // Dòng phụ nằm dưới nhãn; chèn khoảng trống bằng đúng chừng đó phía trên để nhãn luôn nằm giữa dòng, thẳng hàng giữa các dòng
-    const extraLines = ((st === 'queued' || st === 'error') && canInvite ? 1 : 0) + (st === 'done' ? (item.Invite_sent_at ? 1 : 0) + (canInvite ? 1 : 0) : 0);
+    const link = 'underline hover:text-[#1e3a8a] disabled:opacity-40 disabled:no-underline';
     return (
-      <div className="flex flex-col items-center gap-0.5">
-        <Spacer lines={extraLines} />
+      <div className="relative flex justify-center">
         {showBadge && <span className={`${PILL} ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>}
-        {st === 'done' && item.Invite_sent_at && <span className="text-[12px] leading-4 text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
         {canInvite && st === 'todo' && (
           noEmail
             ? <span className={`${PILL} !font-normal text-red-500`}>Thiếu email</span>
@@ -493,13 +501,16 @@ export default function EventGuests() {
             )
         )}
         {canInvite && st === 'error' && (
-          <button type="button" onClick={() => queueOne(item)} disabled={saving || noEmail} title={noEmail ? 'Thiếu email' : undefined} className="text-[13px] leading-4 text-gray-500 underline hover:text-[#1e3a8a] disabled:opacity-40 disabled:no-underline">{noEmail ? 'Thiếu email' : 'Gửi lại'}</button>
+          <Extra><button type="button" onClick={() => queueOne(item)} disabled={saving || noEmail} title={noEmail ? 'Thiếu email' : undefined} className={link}>{noEmail ? 'Thiếu email' : 'Gửi lại'}</button></Extra>
         )}
         {canInvite && st === 'queued' && (
-          <button type="button" onClick={() => unqueueOne(item)} disabled={saving} className="text-[13px] leading-4 text-gray-500 underline hover:text-red-600 disabled:opacity-40">Bỏ chờ</button>
+          <Extra><button type="button" onClick={() => unqueueOne(item)} disabled={saving} className="underline hover:text-red-600 disabled:opacity-40">Bỏ chờ</button></Extra>
         )}
-        {canInvite && st === 'done' && (
-          <button type="button" onClick={() => resendOne(item)} disabled={saving} className="text-[13px] leading-4 text-gray-500 underline hover:text-[#1e3a8a] disabled:opacity-40">Gửi lại</button>
+        {st === 'done' && (item.Invite_sent_at || canInvite) && (
+          <Extra>
+            {item.Invite_sent_at && <span>{fmtTimeShort(item.Invite_sent_at)}</span>}
+            {canInvite && <button type="button" onClick={() => resendOne(item)} disabled={saving} className={link}>Gửi lại</button>}
+          </Extra>
         )}
       </div>
     );
@@ -551,7 +562,7 @@ export default function EventGuests() {
     return (
       <tr
         key={item.Ticket_id}
-        className={`border-b border-gray-200 align-middle transition-opacity ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
+        className={`border-b border-gray-200 align-middle transition-opacity ${ROW_H} ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
       >
         <td className="py-2.5 px-2 text-center">
           <input type="checkbox" className="block mx-auto w-4 h-4" checked={checked} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
@@ -628,8 +639,8 @@ export default function EventGuests() {
           ) : (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-[2rem]">
               {item.Attendee_type
-                ? <span className={`inline-flex items-center h-8 px-3 rounded text-[13px] font-bold ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-200 text-gray-600'}`}>{TYPE_LABEL[item.Attendee_type]}</span>
-                : <span className="inline-flex items-center h-8 text-gray-300">-</span>}
+                ? <span className={`inline-flex items-center h-7 px-3 rounded text-[12.5px] font-bold ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-200 text-gray-600'}`}>{TYPE_LABEL[item.Attendee_type]}</span>
+                : <span className="inline-flex items-center h-7 text-gray-300">-</span>}
               {item.Attend_gala && <span className="font-mono text-[13px] text-gray-600 whitespace-nowrap">{fmtMoney(item.Gala_fee)}</span>}
             </div>
           )}
@@ -950,7 +961,7 @@ export default function EventGuests() {
 
   const statCards = [
     { label: 'Đăng ký', value: stats.total, color: 'text-gray-800' },
-    { label: 'Dự Gala', value: `${stats.gala}${stats.free ? ` (${stats.free} không thu)` : ''}`, color: 'text-[#1e3a8a]' },
+    { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]' },
     { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
     { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
     { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600' }
