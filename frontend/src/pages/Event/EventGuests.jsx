@@ -103,8 +103,13 @@ const validate = (draft, keys) => {
   return null;
 };
 
+// Cỡ chung cho nút / nhãn trạng thái ở các cột Thanh toán và Thiệp mời (cùng rộng, cùng cao)
+const PILL = 'inline-flex items-center justify-center h-8 w-[7.5rem] rounded text-[13px] font-bold whitespace-nowrap';
+// Khoảng trống bằng n dòng phụ (cao 16px + khe 2px), để nhãn chính căn giữa dòng dù có dòng phụ phía dưới
+const Spacer = ({ lines }) => (lines > 0 ? <span aria-hidden="true" className="block shrink-0" style={{ height: lines * 18 - 2 }} /> : null);
+
 const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
-const selectCls = 'border border-gray-300 rounded px-2 py-1.5 text-sm bg-white';
+const selectCls = 'border border-gray-300 rounded px-2 h-9 text-sm bg-white';
 
 export default function EventGuests() {
   const { id: eventId } = useParams();
@@ -429,26 +434,28 @@ export default function EventGuests() {
   // ---------- hiển thị từng phần ----------
   // Thanh toán: một nút duy nhất. Chưa thanh toán = nút đỏ "Thanh toán"; đã thanh toán = nút xanh "Đã thanh toán"
   // (bấm lại sẽ hỏi xác nhận chưa thanh toán). inline = giờ thanh toán nằm cùng hàng với nút (cửa sổ chi tiết, để không nhảy).
+  // Mọi nút và nhãn trạng thái ở cột Thanh toán / Thiệp mời dùng chung một cỡ (PILL) và căn giữa cho cân.
   const PayCell = ({ item, inline = false }) => {
     const s = payState(item);
-    if (s === 'none') return <span className="text-[13px] text-gray-400">Không dự Gala</span>;
-    if (s === 'free') return <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-700">Miễn phí</span>;
+    if (s === 'none') return <span className={`${PILL} !font-normal text-gray-400`}>Không dự Gala</span>;
+    if (s === 'free') return <span className={`${PILL} bg-purple-100 text-purple-700`}>Miễn phí</span>;
     if (s === 'paid') {
       return (
-        <div className={inline ? 'flex flex-row items-center gap-3' : 'flex flex-col gap-0.5 items-start'}>
+        <div className={inline ? 'flex flex-row items-center gap-3' : 'flex flex-col items-center gap-0.5'}>
+          {!inline && <Spacer lines={1} />}
           {canPay ? (
-            <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className="px-2.5 py-1 rounded bg-green-600 text-white text-[13px] font-bold whitespace-nowrap hover:bg-green-700 active:scale-95 disabled:opacity-40">Đã thanh toán</button>
+            <button type="button" onClick={() => askUnpay(item)} disabled={saving} title="Bấm để chuyển về chưa thanh toán" className={`${PILL} bg-green-600 text-white hover:bg-green-700 active:scale-95 disabled:opacity-40`}>Đã thanh toán</button>
           ) : (
-            <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">Đã thanh toán</span>
+            <span className={`${PILL} bg-green-100 text-green-700`}>Đã thanh toán</span>
           )}
-          <span className="text-[12px] text-gray-400 whitespace-nowrap">{fmtTime(item.Paid_at)}</span>
+          <span className="text-[12px] leading-4 text-gray-400 whitespace-nowrap">{fmtTime(item.Paid_at)}</span>
         </div>
       );
     }
     return canPay ? (
-      <button type="button" onClick={() => setPaid(item, true, true)} disabled={saving} className="px-2.5 py-1 rounded bg-red-600 text-white text-[13px] font-bold whitespace-nowrap hover:bg-red-700 active:scale-95 disabled:opacity-40">Thanh toán</button>
+      <button type="button" onClick={() => setPaid(item, true, true)} disabled={saving} className={`${PILL} bg-red-600 text-white hover:bg-red-700 active:scale-95 disabled:opacity-40`}>Thanh toán</button>
     ) : (
-      <span className="inline-block text-[13px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-700 whitespace-nowrap">Chưa thanh toán</span>
+      <span className={`${PILL} bg-red-100 text-red-700`}>Chưa thanh toán</span>
     );
   };
 
@@ -458,24 +465,28 @@ export default function EventGuests() {
     const st = item.Invite_status || 'todo';
     const noEmail = !text(item.Email);
     const showBadge = !(st === 'todo' && canInvite);
+    // Dòng phụ nằm dưới nhãn; chèn khoảng trống bằng đúng chừng đó phía trên để nhãn luôn nằm giữa dòng, thẳng hàng giữa các dòng
+    const extraLines = ((st === 'queued' || st === 'error') && canInvite ? 1 : 0) + (st === 'done' ? (item.Invite_sent_at ? 1 : 0) + (canInvite ? 1 : 0) : 0);
     return (
-      <div className="flex flex-col gap-1">
-        {showBadge && <span className={`inline-block w-fit text-[13px] font-bold px-2 py-0.5 rounded ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>}
-        {st === 'done' && item.Invite_sent_at && <span className="text-[12px] text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
-        {canInvite && (st === 'todo' || st === 'error') && (
+      <div className="flex flex-col items-center gap-0.5">
+        <Spacer lines={extraLines} />
+        {showBadge && <span className={`${PILL} ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>}
+        {st === 'done' && item.Invite_sent_at && <span className="text-[12px] leading-4 text-gray-400">{fmtTime(item.Invite_sent_at)}</span>}
+        {canInvite && st === 'todo' && (
           noEmail
-            ? <span className="text-[12.5px] text-red-500">Thiếu email</span>
+            ? <span className={`${PILL} !font-normal text-red-500`}>Thiếu email</span>
             : (
-              <button type="button" onClick={() => queueOne(item)} disabled={saving} className="w-fit px-2.5 py-1 rounded bg-[#1e3a8a] text-white text-[13px] font-bold whitespace-nowrap hover:bg-[#172554] active:scale-95 disabled:opacity-40">
-                {st === 'error' ? 'Gửi lại' : 'Gửi thiệp'}
-              </button>
+              <button type="button" onClick={() => queueOne(item)} disabled={saving} className={`${PILL} bg-[#1e3a8a] text-white hover:bg-[#172554] active:scale-95 disabled:opacity-40`}>Gửi thiệp</button>
             )
         )}
+        {canInvite && st === 'error' && (
+          <button type="button" onClick={() => queueOne(item)} disabled={saving || noEmail} title={noEmail ? 'Thiếu email' : undefined} className="text-[13px] leading-4 text-gray-500 underline hover:text-[#1e3a8a] disabled:opacity-40 disabled:no-underline">{noEmail ? 'Thiếu email' : 'Gửi lại'}</button>
+        )}
         {canInvite && st === 'queued' && (
-          <button type="button" onClick={() => unqueueOne(item)} disabled={saving} className="w-fit text-[13px] text-gray-500 underline hover:text-red-600 disabled:opacity-40">Bỏ chờ</button>
+          <button type="button" onClick={() => unqueueOne(item)} disabled={saving} className="text-[13px] leading-4 text-gray-500 underline hover:text-red-600 disabled:opacity-40">Bỏ chờ</button>
         )}
         {canInvite && st === 'done' && (
-          <button type="button" onClick={() => resendOne(item)} disabled={saving} className="w-fit text-[13px] text-gray-500 underline hover:text-[#1e3a8a] disabled:opacity-40">Gửi lại</button>
+          <button type="button" onClick={() => resendOne(item)} disabled={saving} className="text-[13px] leading-4 text-gray-500 underline hover:text-[#1e3a8a] disabled:opacity-40">Gửi lại</button>
         )}
       </div>
     );
@@ -527,14 +538,14 @@ export default function EventGuests() {
     return (
       <tr
         key={item.Ticket_id}
-        className={`border-b border-gray-200 align-top transition-opacity ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
+        className={`border-b border-gray-200 align-middle transition-opacity ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
       >
         <td className="py-2.5 px-2 text-center">
-          <input type="checkbox" className="w-4 h-4" checked={checked} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
+          <input type="checkbox" className="block mx-auto w-4 h-4" checked={checked} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
         </td>
 
         <td className="py-2.5 px-2">
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-center gap-2.5">
             <Avatar item={item} size="w-10 h-10" />
             <div className="min-w-0 flex-1">
               {editing ? (
@@ -602,12 +613,12 @@ export default function EventGuests() {
               </div>
             </div>
           ) : (
-            <>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-h-[2rem]">
               {item.Attendee_type
-                ? <span className={`inline-block text-[13px] font-bold px-2 py-0.5 rounded ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-200 text-gray-600'}`}>{TYPE_LABEL[item.Attendee_type]}</span>
-                : <span className="text-gray-300">-</span>}
-              {item.Attend_gala && <div className="mt-1 font-mono text-[13px] text-gray-600">{fmtMoney(item.Gala_fee)}</div>}
-            </>
+                ? <span className={`inline-flex items-center h-8 px-3 rounded text-[13px] font-bold ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-200 text-gray-600'}`}>{TYPE_LABEL[item.Attendee_type]}</span>
+                : <span className="inline-flex items-center h-8 text-gray-300">-</span>}
+              {item.Attend_gala && <span className="font-mono text-[13px] text-gray-600 whitespace-nowrap">{fmtMoney(item.Gala_fee)}</span>}
+            </div>
           )}
         </td>
 
@@ -621,7 +632,7 @@ export default function EventGuests() {
               <button type="button" onClick={cancelEdit} disabled={saving} className="px-2 py-1.5 rounded border border-gray-300 text-gray-600 text-[13px] font-bold hover:bg-gray-100 bg-white">Hủy</button>
             </div>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center justify-center gap-1">
               {(canEditInfo || canPay) && (
                 <button type="button" onClick={() => startEdit(item)} title="Sửa ngay trên dòng" aria-label={`Sửa ${item.Fullname}`} className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:border-[#1e3a8a] hover:text-[#1e3a8a]">
                   <i className="ph ph-pencil-simple text-base"></i>
@@ -927,7 +938,7 @@ export default function EventGuests() {
     { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600' }
   ];
   const nSel = selected.size;
-  const barBtn = 'px-3 py-1.5 rounded text-[14px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
+  const barBtn = 'px-3 h-9 rounded text-[14px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 bg-white rounded-xl border border-gray-100 shadow-sm p-3 sm:p-4 font-sans text-[15px]">
@@ -945,11 +956,11 @@ export default function EventGuests() {
           ))}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap">
+          <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap">
             <i className="ph ph-arrows-clockwise text-base"></i> Tải lại
           </button>
           {can('ticket.view') && (
-            <Link to={`/event/registrations/${eventId}`} className="px-3 py-1.5 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 whitespace-nowrap">
+            <Link to={`/event/registrations/${eventId}`} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 whitespace-nowrap">
               <i className="ph ph-qr-code text-base"></i> Quản lý check-in
             </Link>
           )}
@@ -965,7 +976,7 @@ export default function EventGuests() {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder="Tìm tên, mã vé, SĐT, email, đơn vị..."
-            className="w-full pl-8 pr-2 py-1.5 border border-gray-300 rounded text-sm outline-none focus:border-[#1e3a8a] bg-gray-50 focus:bg-white"
+            className="w-full pl-8 pr-2 h-9 border border-gray-300 rounded text-sm outline-none focus:border-[#1e3a8a] bg-gray-50 focus:bg-white"
           />
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={selectCls} aria-label="Lọc theo tư cách">
@@ -992,7 +1003,7 @@ export default function EventGuests() {
             {canPay && <button type="button" disabled={saving} onClick={() => setBulk('pay')} className={`${barBtn} bg-green-600 text-white hover:bg-green-700`}>Xác nhận thu</button>}
             {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('invite')} className={`${barBtn} bg-[#1e3a8a] text-white hover:bg-[#172554]`}>Gửi thiệp</button>}
             {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('unqueue')} className={`${barBtn} border border-gray-300 text-gray-600 bg-white hover:bg-gray-100`}>Bỏ chờ gửi</button>}
-            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
+            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-9 h-9 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
           </div>
         )}
 
@@ -1026,13 +1037,13 @@ export default function EventGuests() {
               <th className="py-2.5 px-2 font-bold">Liên hệ</th>
               <th className="py-2.5 px-2 font-bold">Chức danh / đơn vị</th>
               <th className="py-2.5 px-2 font-bold">Tư cách / Gala</th>
-              <th className="py-2.5 px-2 font-bold">
-                <button type="button" onClick={cyclePaySort} title={paySortHint} className={`uppercase tracking-wider font-bold flex items-center gap-1 hover:text-[#172554] ${paySort ? 'text-[#172554]' : ''}`}>
+              <th className="py-2.5 px-2 font-bold text-center">
+                <button type="button" onClick={cyclePaySort} title={paySortHint} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto hover:text-[#172554] ${paySort ? 'text-[#172554]' : ''}`}>
                   Thanh toán
                   <i className={`ph text-sm ${paySort === 'unpaid' ? 'ph-sort-descending' : paySort === 'paid' ? 'ph-sort-ascending' : 'ph-arrows-down-up opacity-60'}`}></i>
                 </button>
               </th>
-              <th className="py-2.5 px-2 font-bold">Thiệp mời</th>
+              <th className="py-2.5 px-2 font-bold text-center">Thiệp mời</th>
               <th className="py-2.5 px-2" />
             </tr>
           </thead>
