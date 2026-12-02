@@ -3,3 +3,6 @@ dist/
 .env
 *.local
 .DS_Store
+
+# file thử có khóa viết cứng, không đưa lên git
+backend/scripts/test-realtime.js
