@@ -89,7 +89,7 @@ const validate = (draft, keys) => {
   if (keys.includes('Avatar_url') && !/^https:\/\//.test(text(draft.Avatar_url))) return 'Link ảnh phải bắt đầu bằng https://';
   if (keys.includes('Gala_fee')) {
     const fee = Number(draft.Gala_fee);
-    if (!Number.isInteger(fee) || fee < 0 || fee > 99999999) return 'Số tiền Gala phải là số nguyên từ 0 trở lên (0 = miễn phí)';
+    if (!Number.isInteger(fee) || fee < 0 || fee > 99999999) return 'Số tiền Gala phải là số nguyên từ 0 trở lên (0 = không thu)';
   }
   return null;
 };
@@ -100,7 +100,7 @@ const PILL = 'inline-flex items-center justify-center h-8 w-[7.5rem] rounded tex
 const Spacer = ({ lines }) => (lines > 0 ? <span aria-hidden="true" className="block shrink-0" style={{ height: lines * 18 - 2 }} /> : null);
 
 const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
-const selectCls = 'border border-gray-300 rounded px-2 h-9 text-sm bg-white';
+const selectCls = 'border border-gray-300 rounded px-2 h-8 text-[13px] bg-white';
 
 export default function EventGuests() {
   const { id: eventId } = useParams();
@@ -451,7 +451,7 @@ export default function EventGuests() {
   const PayCell = ({ item, inline = false }) => {
     const s = payState(item);
     if (s === 'none') return <span className={`${PILL} !font-normal text-gray-400`}>Không dự Gala</span>;
-    if (s === 'free') return <span className={`${PILL} bg-purple-100 text-purple-700`}>Miễn phí</span>;
+    if (s === 'free') return <span className={`${PILL} bg-purple-100 text-purple-700`}>Không thu</span>;
     if (s === 'paid') {
       return (
         <div className={inline ? 'flex flex-row items-center gap-3' : 'flex flex-col items-center gap-0.5'}>
@@ -533,7 +533,7 @@ export default function EventGuests() {
       value={fmtFeeInput(value)}
       disabled={disabled}
       onChange={e => onChange(parseFeeInput(e.target.value))}
-      placeholder="Số tiền (0 = miễn phí)"
+      placeholder="Số tiền (0 = không thu)"
       aria-label="Số tiền Gala"
     />
   );
@@ -848,7 +848,7 @@ export default function EventGuests() {
                         value={fmtFeeInput(form.Gala_fee)}
                         disabled={disT || !form.Attend_gala}
                         onChange={e => setForm({ Gala_fee: parseFeeInput(e.target.value) })}
-                        placeholder="Số tiền (0 = miễn phí)"
+                        placeholder="Số tiền (0 = không thu)"
                         aria-label="Số tiền Gala"
                       />
                     </div>
@@ -915,7 +915,7 @@ export default function EventGuests() {
     const isPay = bulk === 'pay';
     const eligibleCount = isPay ? payEligible.length : inviteEligible.length;
     const skippedText = isPay
-      ? (bulkItems.length - payEligible.length > 0 ? `Bỏ qua ${bulkItems.length - payEligible.length} người (đã thanh toán, miễn phí hoặc không dự Gala).` : '')
+      ? (bulkItems.length - payEligible.length > 0 ? `Bỏ qua ${bulkItems.length - payEligible.length} người (đã thanh toán, không thu hoặc không dự Gala).` : '')
       : (inviteSkipped.length > 0 ? `Bỏ qua ${inviteSkipped.length} người: ${summarizeSkipped(inviteSkipped)}.` : '');
     const title = isPay ? 'Xác nhận thanh toán Gala' : bulk === 'invite' ? 'Gửi thiệp mời' : 'Bỏ khỏi hàng chờ gửi';
     return (
@@ -950,13 +950,13 @@ export default function EventGuests() {
 
   const statCards = [
     { label: 'Đăng ký', value: stats.total, color: 'text-gray-800' },
-    { label: 'Dự Gala', value: `${stats.gala}${stats.free ? ` (${stats.free} miễn phí)` : ''}`, color: 'text-[#1e3a8a]' },
+    { label: 'Dự Gala', value: `${stats.gala}${stats.free ? ` (${stats.free} không thu)` : ''}`, color: 'text-[#1e3a8a]' },
     { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
     { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
     { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600' }
   ];
   const nSel = selected.size;
-  const barBtn = 'px-3 h-9 rounded text-[14px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
+  const barBtn = 'px-3 h-8 rounded text-[13px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
 
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 bg-white rounded-xl border border-gray-100 shadow-sm p-3 sm:p-4 font-sans text-[15px]">
@@ -994,7 +994,7 @@ export default function EventGuests() {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder="Tìm tên, mã vé, SĐT, email, đơn vị..."
-            className="w-full pl-8 pr-2 h-9 border border-gray-300 rounded text-sm outline-none focus:border-[#1e3a8a] bg-gray-50 focus:bg-white"
+            className="w-full pl-8 pr-2 h-8 border border-gray-300 rounded text-[13px] outline-none focus:border-[#1e3a8a] bg-gray-50 focus:bg-white"
           />
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={selectCls} aria-label="Lọc theo tư cách">
@@ -1007,7 +1007,7 @@ export default function EventGuests() {
           <option value="gala">Dự Gala</option>
           <option value="unpaid">Chưa thanh toán</option>
           <option value="paid">Đã thanh toán</option>
-          <option value="free">Miễn phí</option>
+          <option value="free">Không thu</option>
           <option value="nogala">Không dự Gala</option>
         </select>
         <select value={inviteFilter} onChange={e => setInviteFilter(e.target.value)} className={selectCls} aria-label="Lọc theo thiệp mời">
@@ -1017,16 +1017,16 @@ export default function EventGuests() {
 
         {nSel > 0 && (
           <div className="flex flex-wrap items-center gap-2 pl-2 ml-1 border-l border-gray-200">
-            <span className="text-[14px] font-bold text-[#1e3a8a]">Đã chọn {nSel}</span>
+            <span className="text-[13px] font-bold text-[#1e3a8a]">Đã chọn {nSel}</span>
             {canPay && <button type="button" disabled={saving} onClick={() => setBulk('pay')} className={`${barBtn} bg-green-600 text-white hover:bg-green-700`}>Xác nhận thu</button>}
             {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('invite')} className={`${barBtn} bg-[#1e3a8a] text-white hover:bg-[#172554]`}>Gửi thiệp</button>}
             {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('unqueue')} className={`${barBtn} border border-gray-300 text-gray-600 bg-white hover:bg-gray-100`}>Bỏ chờ gửi</button>}
-            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-9 h-9 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
+            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
           </div>
         )}
 
         {canAdd && (
-          <button type="button" onClick={() => setAddOpen(true)} className="h-9 px-3 rounded bg-green-600 text-white text-[14px] font-bold hover:bg-green-700 flex items-center gap-1.5 whitespace-nowrap">
+          <button type="button" onClick={() => setAddOpen(true)} className="h-8 px-3 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 flex items-center gap-1.5 whitespace-nowrap">
             <i className="ph ph-user-plus text-base"></i> Thêm khách
           </button>
         )}

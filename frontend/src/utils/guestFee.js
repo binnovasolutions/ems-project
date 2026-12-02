@@ -2,7 +2,7 @@
 // Dùng chung cho các màn hình khách mời: giá Gala mặc định và ô nhập số tiền có dấu ngăn cách hàng nghìn.
 
 // Giá mặc định khi tick "Dự Gala": giữ khớp với hằng FEE ở js/form.js của trang web đăng ký và guest.rules.js ở backend.
-// BTC sửa lại được (0 = miễn phí).
+// BTC sửa lại được (0 = không thu).
 export const GALA_FEE_DEFAULT = { member: 450000, guest: 500000 };
 
 // Dấu ngăn cách hàng nghìn khi nhập số tiền: 'en-US' = dấu phẩy (450,000); đổi 'vi-VN' để dùng dấu chấm (450.000).
