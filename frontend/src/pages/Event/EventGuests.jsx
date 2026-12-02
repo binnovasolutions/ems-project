@@ -622,8 +622,8 @@ export default function EventGuests() {
           )}
         </td>
 
-        <td className="py-2.5 px-2"><PayCell item={item} /></td>
-        <td className="py-2.5 px-2"><InviteCell item={item} /></td>
+        <td className="py-2.5 px-2 text-center"><PayCell item={item} /></td>
+        <td className="py-2.5 px-2 text-center"><InviteCell item={item} /></td>
 
         <td className="py-2.5 px-2">
           {editing ? (
@@ -699,8 +699,8 @@ export default function EventGuests() {
 
     const inp = (k) => `w-full border rounded-lg px-3 py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'}`;
     const lbl = (label, k) => (
-      <div className="flex items-center justify-between mb-1 h-4">
-        <span className={`text-[11.5px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
+      <div className="flex items-center justify-between mb-1.5 h-4">
+        <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
         {isChanged(k) && (
           <button type="button" onClick={() => restore([k])} className="shrink-0 text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-0.5" title="Trả về giá trị ban đầu">
             <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục
@@ -708,12 +708,10 @@ export default function EventGuests() {
         )}
       </div>
     );
-    const plainLbl = (label) => <span className="block text-[11.5px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">{label}</span>;
+    const plainLbl = (label) => <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1.5 h-4">{label}</span>;
     const ro = 'w-full border border-gray-200 bg-gray-100 text-gray-500 rounded-lg px-3 py-1.5 text-sm';
-    const card = 'bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2.5';
-    const cardTitle = (icon, label) => (
-      <h4 className="text-[11.5px] font-extrabold text-blue-600 uppercase tracking-wider m-0 flex items-center gap-1.5"><i className={`ph ${icon} text-sm`}></i> {label}</h4>
-    );
+    // Mỗi cụm một khung, nền xanh nhạt để phân biệt; không đặt tiêu đề cho từng khung
+    const card = 'bg-blue-50/80 border border-blue-200 rounded-xl p-4 space-y-4';
 
     const onSave = async () => {
       if (await saveChanges(live, form, allowed)) { closeModalForce(); showToast('Đã lưu', 'success'); }
@@ -740,10 +738,9 @@ export default function EventGuests() {
               : <span className="shrink-0 text-[11.5px] font-semibold px-2.5 py-1 rounded-full bg-gray-100 text-gray-400">Chưa có thay đổi</span>}
           </div>
 
-          <div className="px-4 sm:px-5 py-3 space-y-2.5 overflow-y-auto bg-gradient-to-b from-slate-50 to-blue-50/40">
+          <div className="px-4 sm:px-5 py-3 space-y-3 overflow-y-auto bg-white">
             <div className={card}>
-              {cardTitle('ph-info', 'Thông tin hệ thống')}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3 gap-y-4">
                 <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
                 <div>{plainLbl('Check-in lúc')}<div className={ro}>{live.Checked_in_at ? fmtTime(live.Checked_in_at) : 'Chưa check-in'}</div></div>
                 <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
@@ -751,8 +748,7 @@ export default function EventGuests() {
             </div>
 
             <div className={card}>
-              {cardTitle('ph-user', 'Người tham dự')}
-              <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <div className="sm:w-28 shrink-0">
                   {plainLbl('Ảnh')}
                   <img
@@ -763,7 +759,7 @@ export default function EventGuests() {
                     onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(form.Fullname, 'ff0000'); }}
                   />
                 </div>
-                <div className="flex-1 grid grid-cols-2 gap-3">
+                <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-4">
                   <div className="col-span-2 sm:col-span-1">{lbl('Họ tên', 'Fullname')}<input type="text" value={form.Fullname} disabled={dis} onChange={e => setForm({ Fullname: e.target.value })} className={inp('Fullname')} /></div>
                   <div className="col-span-2 sm:col-span-1">{lbl('Tên gọi khác', 'Alt_name')}<input type="text" value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} className={inp('Alt_name')} /></div>
                   <div>{lbl('Xưng hô', 'Gender')}
@@ -777,7 +773,7 @@ export default function EventGuests() {
                   <div className="col-span-2">{lbl('Email', 'Email')}<input type="text" value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} className={inp('Email')} /></div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4">
                 <div className="col-span-2">{lbl('Chức danh hiệp hội', 'Role')}<input type="text" value={form.Role} disabled={dis} onChange={e => setForm({ Role: e.target.value })} className={inp('Role')} /></div>
                 <div>{lbl('Chức vụ', 'Position')}<input type="text" value={form.Position} disabled={dis} onChange={e => setForm({ Position: e.target.value })} className={inp('Position')} /></div>
                 <div>{lbl('Công ty / đơn vị', 'Company')}<input type="text" value={form.Company} disabled={dis} onChange={e => setForm({ Company: e.target.value })} className={inp('Company')} /></div>
@@ -807,8 +803,7 @@ export default function EventGuests() {
             </div>
 
             <div className={card}>
-              {cardTitle('ph-ticket', 'Tư cách và Gala')}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3 gap-y-4">
                 <div>
                   {lbl('Tư cách', 'Attendee_type')}
                   <select value={form.Attendee_type || ''} disabled={disT} onChange={e => setForm({ Attendee_type: e.target.value })} className={inp('Attendee_type')}>
@@ -950,8 +945,8 @@ export default function EventGuests() {
         <div className="flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 shrink-0">
           {statCards.map(c => (
             <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
-              <span className="block text-[12px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
-              <span className={`text-[17px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? '...' : c.value}</span>
+              <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
+              <span className={`text-[15px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? '...' : c.value}</span>
             </div>
           ))}
         </div>
@@ -1031,7 +1026,7 @@ export default function EventGuests() {
             <col style={{ width: '7%' }} />
           </colgroup>
           <thead className="sticky top-0 z-10">
-            <tr className="bg-blue-50 text-[#1e3a8a] text-[13px] uppercase tracking-wider border-b border-blue-100 select-none">
+            <tr className="bg-blue-50 text-[#1e3a8a] text-[11px] uppercase tracking-wider border-b border-blue-100 select-none">
               <th className="py-2.5 px-2 text-center"><input type="checkbox" className="w-4 h-4" checked={allFilteredSelected} onChange={toggleSelectAll} aria-label="Chọn tất cả đang hiển thị" /></th>
               <th className="py-2.5 px-2 font-bold">Họ tên</th>
               <th className="py-2.5 px-2 font-bold">Liên hệ</th>
