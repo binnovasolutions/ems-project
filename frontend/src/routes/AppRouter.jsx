@@ -68,7 +68,7 @@ const AppRouter = () => {
         {/* Chào mừng nhanh (khách VIP không đăng ký) — quyền led.use */}
         <Route path="event/quick-welcome/:id" element={<RequirePerm perm={['led.use']}><EventQuickWelcome /></RequirePerm>} />
         <Route path="event/registrations/:id" element={<RequirePerm perm={['ticket.view']}><EventRegistrations /></RequirePerm>} />
-        {/* Khách mời (trước ngày lễ): xem, sửa trên dòng, thu tiền Gala — cần quyền sửa thông tin hoặc thu tiền */}
+        {/* Danh sách tham gia (trước ngày lễ): xem, sửa trên dòng, thu tiền Gala — cần quyền sửa thông tin hoặc thu tiền */}
         <Route path="event/guests/:id" element={<RequirePerm perm={['ticket.edit', 'ticket.pay']}><EventGuests /></RequirePerm>} />
 
         {/* Quản trị: chỉ admin */}

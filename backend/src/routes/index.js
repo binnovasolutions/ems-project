@@ -36,6 +36,7 @@ router.post('/event/update', requirePerm('event.edit'), eventController.update);
 router.get('/event/get-ticket', requirePerm('ticket.view'), eventController.getTicketList);
 router.post('/event/update-ticket', requirePerm('ticket.checkin'), eventController.updateTicket);
 router.post('/event/update-invite', requirePerm('ticket.edit'), eventController.updateInviteStatus);
+router.post('/event/invite-queue', requirePerm('ticket.invite'), eventController.queueInvites);
 router.post('/event/update-participant', requirePerm('ticket.edit'), eventController.updateParticipantInfo);
 router.post('/event/update-ticket-info', requirePerm('ticket.pay'), eventController.updateTicketInfo);
 router.post('/event/import-participants', requirePerm('ticket.add'), eventController.importParticipants);

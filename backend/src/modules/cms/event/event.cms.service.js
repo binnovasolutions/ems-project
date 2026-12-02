@@ -2,6 +2,7 @@
 const supabase = require('../../../database/supabaseClient');
 const logger = require('../../../core/utils/logger');
 const ttsHelper = require('../../../core/utils/tts.helper');
+const { INVITE_ACTIONS, classifyInvite } = require('./invite.rules');
 
 class EventCmsService {
 
@@ -349,27 +350,82 @@ class EventCmsService {
   }
 
   /**
-   * Đổi trạng thái thiệp mời (quyền ticket.edit). Chỉ được đặt 'todo' (chờ gửi) hoặc 'pending' (hủy gửi);
-   * các trạng thái thực tế done/error/doing do luồng gửi mail ghi, ở đây chỉ xem.
-   * Thiệp đang được gửi (doing) thì không đổi để khỏi đụng luồng gửi.
+   * Đổi trạng thái thiệp mời (quyền ticket.edit). Chỉ được đặt 'todo' (chưa gửi) hoặc 'pending' (tạm giữ);
+   * 'queued' (chờ gửi) đặt qua queueInvites; doing/done/error do luồng gửi mail ghi.
+   * Thiệp đang gửi (doing) hoặc đã gửi (done) thì không đổi ở đây: đã gửi muốn gửi lại phải dùng queueInvites('resend').
    */
   async updateInviteStatus(ticketId, status) {
     const fail = (msg, code = 400) => { const e = new Error(msg); e.status = code; return e; };
-    if (!['todo', 'pending'].includes(status)) throw fail('Chỉ được đặt "Chờ gửi" hoặc "Hủy gửi"');
+    if (!['todo', 'pending'].includes(status)) throw fail('Chỉ được đặt "Chưa gửi" hoặc "Tạm giữ"');
 
     const { data, error } = await supabase
       .from('event_ticket')
       .update({ Invite_status: status })
       .eq('Ticket_id', ticketId)
       .neq('Invite_status', 'doing')
+      .neq('Invite_status', 'done')
       .select('Ticket_id, Invite_status, Invite_sent_at');
     if (error) throw error;
     if (!data || data.length === 0) {
       const { data: exists } = await supabase.from('event_ticket').select('Invite_status').eq('Ticket_id', ticketId).maybeSingle();
       if (!exists) throw fail('Không tìm thấy vé', 404);
+      if (exists.Invite_status === 'done') throw fail('Thiệp đã gửi. Muốn gửi lại hãy dùng nút Gửi lại.', 409);
       throw fail('Thiệp mời đang được gửi, vui lòng thử lại sau ít phút', 409);
     }
     return { Invite_status: data[0].Invite_status, Invite_sent_at: data[0].Invite_sent_at };
+  }
+
+  /**
+   * Xếp hàng / bỏ khỏi hàng chờ / gửi lại thiệp mời (quyền ticket.invite). Chưa gửi đi: luồng n8n sau này
+   * chỉ lấy các vé 'queued', từng vé một. Server tự quyết vé nào đủ điều kiện (xem classifyInvite).
+   * action: 'queue' (todo|error -> queued), 'resend' (done -> queued, chỉ 1 vé mỗi lần), 'unqueue' (queued -> todo).
+   * Trả { changed: [{Ticket_id, Invite_status}], skipped: [{Ticket_id, reason}] }.
+   */
+  async queueInvites(ticketIds, action) {
+    const fail = (msg, code = 400) => { const e = new Error(msg); e.status = code; return e; };
+    if (!INVITE_ACTIONS[action]) throw fail('Thao tác thiệp mời không hợp lệ');
+    const ids = [...new Set((Array.isArray(ticketIds) ? ticketIds : []).map(String).filter(Boolean))];
+    if (ids.length === 0) throw fail('Chưa chọn vé nào');
+    if (ids.length > 500) throw fail('Mỗi lần tối đa 500 vé');
+    if (action === 'resend' && ids.length !== 1) throw fail('Gửi lại chỉ làm từng người một');
+
+    const { data: tickets, error: tErr } = await supabase
+      .from('event_ticket')
+      .select('Ticket_id, Participant_id, Invite_status')
+      .in('Ticket_id', ids);
+    if (tErr) throw tErr;
+
+    const codes = [...new Set((tickets || []).map(t => t.Participant_id).filter(Boolean))];
+    const emailOf = {};
+    if (codes.length > 0) {
+      const { data: people, error: pErr } = await supabase.from('participant').select('Participant_code, Email').in('Participant_code', codes);
+      if (pErr) throw pErr;
+      (people || []).forEach(p => { emailOf[p.Participant_code] = p.Email; });
+    }
+
+    const found = new Set((tickets || []).map(t => t.Ticket_id));
+    const skipped = ids.filter(i => !found.has(i)).map(i => ({ Ticket_id: i, reason: 'không tìm thấy vé' }));
+    const okIds = [];
+    for (const t of tickets || []) {
+      const r = classifyInvite(action, t.Invite_status, emailOf[t.Participant_id]);
+      if (r.ok) okIds.push(t.Ticket_id); else skipped.push({ Ticket_id: t.Ticket_id, reason: r.reason });
+    }
+
+    let changed = [];
+    if (okIds.length > 0) {
+      // Điều kiện trạng thái đặt lại ngay trong lệnh ghi: hai người cùng bấm thì chỉ một bên đổi được
+      const { data, error } = await supabase
+        .from('event_ticket')
+        .update({ Invite_status: INVITE_ACTIONS[action].to })
+        .in('Ticket_id', okIds)
+        .in('Invite_status', INVITE_ACTIONS[action].from)
+        .select('Ticket_id, Invite_status');
+      if (error) throw error;
+      changed = data || [];
+      const changedIds = new Set(changed.map(c => c.Ticket_id));
+      okIds.filter(i => !changedIds.has(i)).forEach(i => skipped.push({ Ticket_id: i, reason: 'vừa có người khác đổi trạng thái' }));
+    }
+    return { changed, skipped };
   }
 
   /**

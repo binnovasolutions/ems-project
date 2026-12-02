@@ -26,7 +26,7 @@ const parseInviteLinks = (raw) => (Array.isArray(raw) ? raw : [])
     return { url, label: INVITE_LINK_LABEL[type] || (type ? String(type) : `Liên kết ${i + 1}`) };
   })
   .filter(Boolean);
-const INVITE_LABEL = { todo: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Hủy gửi' };
+const INVITE_LABEL = { todo: 'Chưa gửi', queued: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Tạm giữ' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 
 let addRowIdCounter = 0;
@@ -968,7 +968,7 @@ export default function EventRegistrations() {
                           disabled={invOrig === 'doing'}
                           onChange={e => setTicketForm({ Invite_status: e.target.value })}
                           className={inp('Invite_status')}
-                          title={invOrig === 'doing' ? 'Thiệp đang được gửi, chưa thể đổi' : 'Chỉ đặt được Chờ gửi hoặc Hủy gửi; Đã gửi / Gửi lỗi do hệ thống ghi'}
+                          title={invOrig === 'doing' ? 'Thiệp đang được gửi, chưa thể đổi' : 'Chỉ đặt được Chưa gửi hoặc Tạm giữ; Chờ gửi, Đã gửi, Gửi lỗi do hệ thống ghi'}
                         >
                           {invOptions.map(v => (
                             <option key={v} value={v}>
@@ -1404,7 +1404,7 @@ export default function EventRegistrations() {
         <div className="shrink-0 pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
           <div className="flex flex-col">
             <h2 className="text-lg font-bold text-[#1e3a8a] flex items-center gap-2">
-              <i className="ph ph-address-book"></i> Danh sách đăng ký
+              <i className="ph ph-address-book"></i> Quản lý check-in
             </h2>
           </div>
 

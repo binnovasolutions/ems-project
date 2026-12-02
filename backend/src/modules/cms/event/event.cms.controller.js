@@ -106,6 +106,18 @@ class EventCmsController {
     }
   }
 
+  async queueInvites(req, res) {
+    try {
+      const { Ticket_ids, action } = req.body;
+      const result = await eventCmsService.queueInvites(Ticket_ids, action);
+      const n = result.changed.length;
+      return res.json({ status: 'success', error_code: null, message: `Đã cập nhật ${n} thiệp mời`, data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi queueInvites:', error.message);
+      return res.status(error.status || 500).json({ status: 'failed', message: error.message });
+    }
+  }
+
   async updateInviteStatus(req, res) {
     try {
       const { Ticket_id, Invite_status } = req.body;

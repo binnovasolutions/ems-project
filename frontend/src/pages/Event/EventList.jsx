@@ -309,7 +309,7 @@ export default function EventList() {
                           to={`/event/registrations/${item.Event_id}`}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#1e3a8a] bg-[#1e3a8a] text-white rounded-md text-[12px] font-bold whitespace-nowrap"
                         >
-                          <i className="ph ph-users-three text-base"></i> Danh sách
+                          <i className="ph ph-users-three text-base"></i> Quản lý check-in
                         </Link>
                       )}
                       {can('ticket.edit', 'ticket.pay') && (
@@ -317,7 +317,7 @@ export default function EventList() {
                           to={`/event/guests/${item.Event_id}`}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-green-700 bg-green-700 text-white rounded-md text-[12px] font-bold whitespace-nowrap"
                         >
-                          <i className="ph ph-address-book text-base"></i> Khách mời
+                          <i className="ph ph-address-book text-base"></i> Danh sách tham gia
                         </Link>
                       )}
                       {can('event.edit') && (
@@ -441,7 +441,7 @@ export default function EventList() {
                               to={`/event/registrations/${item.Event_id}`}
                               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-700 bg-white hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
                             >
-                              <i className="ph ph-users-three text-sm"></i> Danh sách
+                              <i className="ph ph-users-three text-sm"></i> Quản lý check-in
                             </Link>
                           )}
                           {can('ticket.edit', 'ticket.pay') && (
@@ -449,7 +449,7 @@ export default function EventList() {
                               to={`/event/guests/${item.Event_id}`}
                               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-green-700 text-green-700 bg-white hover:bg-green-700 hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
                             >
-                              <i className="ph ph-address-book text-sm"></i> Khách mời
+                              <i className="ph ph-address-book text-sm"></i> Danh sách tham gia
                             </Link>
                           )}
                         </div>

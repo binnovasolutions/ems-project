@@ -68,8 +68,8 @@ const AdminLayout = () => {
     });
 
     // các trang con không nằm trong menu: đặt tiêu đề riêng cho thanh trên cùng (nhất là trên điện thoại)
-    if (currentPath.startsWith('/event/registrations')) currentTitle = 'Danh sách đăng ký';
-    else if (currentPath.startsWith('/event/guests')) currentTitle = 'Khách mời';
+    if (currentPath.startsWith('/event/registrations')) currentTitle = 'Quản lý check-in';
+    else if (currentPath.startsWith('/event/guests')) currentTitle = 'Danh sách tham gia';
     else if (currentPath.startsWith('/event/quick-welcome')) currentTitle = 'Chào mừng nhanh';
     else if (/^\/event\/[^/]+$/.test(currentPath) && currentPath !== '/event/add') currentTitle = 'Chi tiết sự kiện';
 

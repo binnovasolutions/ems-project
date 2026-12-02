@@ -303,7 +303,7 @@ export default function EventDetail() {
             ) : (
               <>
                 <Link to={`/event/registrations/${event.Event_id}`} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-[#1e3a8a] hover:text-[#1e3a8a] active:scale-95 flex-1 md:flex-none">
-                  <i className="ph ph-users-three"></i> Danh sách đăng ký
+                  <i className="ph ph-users-three"></i> Quản lý check-in
                 </Link>
                 <button type="button" onClick={() => setIsEditMode(true)} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-pencil-simple"></i> Chỉnh sửa sự kiện
