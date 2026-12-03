@@ -167,6 +167,8 @@ export default function EventGuests() {
   const [paySort, setPaySort] = useState(null); // null | 'unpaid' | 'paid'
 
   const [editingId, setEditingId] = useState(null);
+  // Chỉ dùng trên điện thoại (dưới md): số liệu + nút + bộ lọc mặc định thu gọn cho đỡ tốn chỗ, bấm "Bộ lọc" để mở
+  const [panelOpen, setPanelOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [modal, setModal] = useState(null); // { item, form, orig }
   const [avatarUnlocked, setAvatarUnlocked] = useState(false);
@@ -1085,6 +1087,32 @@ export default function EventGuests() {
     );
   };
 
+  // Tải TOÀN BỘ danh sách đăng ký (không theo bộ lọc / ô tìm đang dùng) ra CSV, mở thẳng được bằng Excel
+  const exportCsv = () => {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const when = (iso) => (iso ? fmtTime(iso) : '');
+    const header = ['Mã vé', 'Họ tên', 'Xưng hô', 'SĐT', 'Email', 'Tư cách', 'Chức danh hiệp hội', 'Chức vụ', 'Đơn vị',
+      'Dự Gala', 'Số tiền Gala', 'Thanh toán', 'Giờ thanh toán', 'Thiệp mời', 'Check-in', 'Giờ check-in', 'Giờ đăng ký', 'Ghi chú'];
+    const PAY = { none: 'Không dự Gala', free: 'Không thu', paid: 'Đã thanh toán', unpaid: 'Chưa thanh toán' };
+    const rows = registrations.map(r => [
+      r.Ticket_id, r.Fullname, GENDER_TITLE[r.Gender] ? (r.Gender === 'male' ? 'Anh' : 'Chị') : '',
+      r.Phone ? `="${r.Phone}"` : '', // giữ số 0 đầu khi mở bằng Excel
+      r.Email, TYPE_LABEL[r.Attendee_type] || '', r.Role, r.Position, r.Company,
+      r.Attend_gala ? 'Có' : 'Không', r.Attend_gala ? (r.Gala_fee || 0) : '',
+      PAY[payState(r)], when(r.Paid_at), INVITE_LABEL[r.Invite_status || 'todo'] || '',
+      r.Status_ticket === 'checked-in' ? 'Đã check-in' : 'Chưa', when(r.Checked_in_at), when(r.Registered_at), r.Note
+    ]);
+    const csv = '﻿' + [header, ...rows].map(row => row.map(esc).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `danh-sach-dang-ky-${eventId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const statCards = [
     { label: 'Đăng ký', value: stats.total, color: 'text-gray-800', ph: '00' },
     { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]', ph: <>00<span className="ml-1 text-[11px]">(0 không thu)</span></> },
@@ -1099,10 +1127,33 @@ export default function EventGuests() {
     <div className="flex flex-col gap-3 h-full min-h-0 bg-white rounded-xl border border-gray-100 shadow-sm p-3 sm:p-4 font-sans text-[15px]">
       {/* Hàng 1: tên sự kiện (dài thì cắt ...), số liệu, nút. Tên trang đã nằm trên thanh xanh phía trên */}
       <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 xl:flex-1 text-base font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis" title={eventTitle || eventId}>
-          {eventTitle || eventId}
+        <div className="flex items-center gap-2 min-w-0 max-w-full w-full md:w-auto xl:flex-1">
+          <div className="min-w-0 flex-1 text-base font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis" title={eventTitle || eventId}>
+            {eventTitle || eventId}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPanelOpen(o => !o)}
+            aria-expanded={panelOpen}
+            className="md:hidden relative shrink-0 h-8 px-2.5 rounded border border-gray-300 bg-white text-gray-700 text-[13px] font-semibold flex items-center gap-1.5 active:bg-gray-100"
+          >
+            <i className="ph ph-sliders-horizontal text-base"></i>
+            {panelOpen ? 'Thu gọn' : 'Bộ lọc'}
+            <i className={`ph ph-caret-down text-xs transition-transform ${panelOpen ? 'rotate-180' : ''}`}></i>
+            {!panelOpen && (searchTerm || typeFilter !== 'all' || galaFilter !== 'all' || inviteFilter !== 'all') && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" aria-label="Đang lọc"></span>
+            )}
+          </button>
         </div>
-        <div className="flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 xl:shrink-0 max-w-full">
+        {/* Điện thoại, đang thu gọn: một dòng tóm tắt số liệu thay cho các thẻ */}
+        {!panelOpen && (
+          <div className="md:hidden w-full text-[12.5px] font-semibold text-gray-500 font-mono">
+            {loading
+              ? <SkVal>{'00 đăng ký · đã thu 0/0 · còn thu 000.000đ'}</SkVal>
+              : `${stats.total} đăng ký · đã thu ${stats.paidCount}/${stats.payableCount} · còn thu ${fmtMoney(stats.remaining)}`}
+          </div>
+        )}
+        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 xl:shrink-0 max-w-full`}>
           {statCards.map(c => (
             <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
               <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
@@ -1110,7 +1161,7 @@ export default function EventGuests() {
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 shrink-0`}>
           <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap">
             <i className="ph ph-arrows-clockwise text-base"></i> Tải lại
           </button>
@@ -1129,6 +1180,8 @@ export default function EventGuests() {
             <i className="ph ph-user-plus text-base"></i> Thêm khách
           </button>
         )}
+        {/* Điện thoại: ô tìm + bộ lọc ẩn khi thu gọn (md trở lên luôn hiện, "contents" = không thêm khung mới) */}
+        <div className={`${panelOpen ? 'contents' : 'hidden'} md:contents`}>
         <span className="hidden md:block self-stretch w-px bg-gray-200 mx-0.5"></span>
         <div className="relative w-full md:w-[270px]">
           <i className="ph ph-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
@@ -1157,6 +1210,7 @@ export default function EventGuests() {
           <option value="all">Mọi trạng thái thiệp</option>
           {Object.entries(INVITE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        </div>
 
         {(canPay || canInvite || canDelete) && (
           <div className="flex flex-wrap items-center gap-2 pl-2 ml-1 border-l border-gray-200">
@@ -1194,6 +1248,15 @@ export default function EventGuests() {
         )}
 
         <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {sorted.length}/{registrations.length}</span>
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={loading || registrations.length === 0}
+          title="Tải toàn bộ danh sách đăng ký (mở được bằng Excel)"
+          className={`${barBtn} border border-gray-300 bg-white text-gray-700 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] flex items-center gap-1.5 whitespace-nowrap`}
+        >
+          <i className="ph ph-download-simple text-base"></i> Tải xuống
+        </button>
       </div>
 
       {error && <div className="shrink-0 bg-red-50 border border-red-100 text-red-600 text-sm rounded px-3 py-2">{error}</div>}
