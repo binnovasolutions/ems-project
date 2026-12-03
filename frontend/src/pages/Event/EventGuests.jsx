@@ -1207,11 +1207,11 @@ export default function EventGuests() {
   };
 
   const statCards = [
-    { label: 'Đăng ký', value: stats.total, color: 'text-gray-800', ph: '00' },
-    { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]', ph: <>00<span className="ml-1 text-[11px]">(0 không thu)</span></> },
-    { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600', ph: '0/0' },
-    { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600', ph: '000.000đ' },
-    { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600', ph: '000.000đ' }
+    { label: 'Đăng ký', value: stats.total, color: 'text-gray-800', ph: '00', w: 'w-[6rem]' },
+    { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]', ph: <>00<span className="ml-1 text-[11px]">(0 không thu)</span></>, w: 'w-[10rem]' },
+    { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600', ph: '0/0', w: 'w-[6.5rem]' },
+    { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600', ph: '000.000đ', w: 'w-[9rem]' },
+    { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600', ph: '000.000đ', w: 'w-[9rem]' }
   ];
   const nSel = selected.size;
   const barBtn = 'px-3 h-8 rounded text-[13px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
@@ -1219,8 +1219,8 @@ export default function EventGuests() {
   return (
     <div className="flex flex-col gap-3 h-full min-h-0 bg-white rounded-xl border border-gray-100 shadow-sm p-3 sm:p-4 font-sans text-[15px]">
       {/* Hàng 1: tên sự kiện (dài thì cắt ...), số liệu, nút. Tên trang đã nằm trên thanh xanh phía trên */}
-      <div className="shrink-0 flex flex-wrap xl:flex-nowrap items-center gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2 min-w-0 max-w-full w-full md:w-auto xl:flex-1">
+      <div className="shrink-0 flex flex-wrap 2xl:flex-nowrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-center gap-2 min-w-0 max-w-full w-full md:w-auto md:order-1 md:flex-1 2xl:flex-1">
           <div className="min-w-0 flex-1 text-base font-bold text-gray-700 whitespace-nowrap overflow-hidden text-ellipsis" title={eventTitle || eventId}>
             {eventTitle || eventId}
           </div>
@@ -1246,16 +1246,16 @@ export default function EventGuests() {
               : `${stats.total} đăng ký · đã thu ${stats.paidCount}/${stats.payableCount} · còn thu ${fmtMoney(stats.remaining)}`}
           </div>
         )}
-        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex flex-wrap items-stretch gap-2 md:ml-auto xl:ml-0 xl:shrink-0 max-w-full`}>
+        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex flex-wrap items-stretch gap-2 md:order-3 2xl:order-2 md:w-full 2xl:w-auto 2xl:shrink-0 max-w-full`}>
           {statCards.map(c => (
-            <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
+            <div key={c.label} className={`bg-gray-50 border border-gray-200 py-1 px-4 rounded-lg shrink-0 overflow-hidden ${c.w}`}>
               <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
               <span className={`text-[15px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? <SkVal>{c.ph}</SkVal> : c.value}</span>
             </div>
           ))}
         </div>
-        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 shrink-0`}>
-          <button type="button" onClick={reloadClick} disabled={loading || spinning || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap">
+        <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex md:order-2 2xl:order-3 md:ml-auto 2xl:ml-0 items-center gap-2 shrink-0`}>
+          <button type="button" onClick={reloadClick} disabled={loading || spinning || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center justify-center gap-1.5 disabled:opacity-60 whitespace-nowrap w-[7.75rem] shrink-0">
             <i className={`ph ph-arrows-clockwise text-base ${loading || spinning ? 'animate-spin' : ''}`}></i> {loading || spinning ? 'Đang tải…' : 'Tải lại'}
           </button>
           {can('ticket.view') && (
@@ -1340,7 +1340,7 @@ export default function EventGuests() {
           </div>
         )}
 
-        <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {sorted.length}/{registrations.length}</span>
+        <span className="text-[13px] text-gray-400 md:ml-auto min-w-[6.5rem] text-right">Hiển thị {sorted.length}/{registrations.length}</span>
         <button
           type="button"
           onClick={exportCsv}

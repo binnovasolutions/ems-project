@@ -3,6 +3,10 @@ const { PutObjectCommand } = require('@aws-sdk/client-s3');
 const r2Client = require('./r2.util'); 
 const logger = require('./logger');
 
+// Viettel chậm hoặc treo thì bỏ qua giọng đọc sau ngần này mili giây để màn hình LED vẫn lên tên khách ngay (chỉ thiếu tiếng).
+// Chỉnh được bằng biến môi trường TTS_TIMEOUT_MS.
+const TTS_TIMEOUT_MS = Number(process.env.TTS_TIMEOUT_MS) || 8000;
+
 class TtsHelper {
   // Hàm dọn dẹp văn bản (Gỡ emoji, ký tự lạ)
   cleanText(text) {
@@ -13,6 +17,8 @@ class TtsHelper {
   }
 
   async generateAndUploadTTS(fullname, gender) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
     try {
       const safeName = this.cleanText(fullname);
       if (!safeName) return null;
@@ -32,6 +38,7 @@ class TtsHelper {
       // 1. Gọi API Viettel AI
       const response = await fetch('https://viettelai.vn/tts/speech_synthesis', {
         method: 'POST',
+        signal: controller.signal,
         headers: {
           'accept': '*/*',
           'Content-Type': 'application/json'
@@ -46,7 +53,10 @@ class TtsHelper {
         })
       });
 
-      if (!response.ok) throw new Error(`Lỗi API Viettel: ${response.status}`);
+      if (!response.ok) {
+        const hint = [401, 403].includes(response.status) ? ' (token VIETTEL_AI_ACCESS_KEY sai hoặc hết hạn / hết tiền)' : '';
+        throw new Error(`Lỗi API Viettel: ${response.status}${hint}`);
+      }
       logger.info(`🔊 [TTS] Đã nhận âm thanh từ Viettel. Đang upload lên R2...`);
 
       // 2. Trích xuất ngày tháng hiện tại (ddmm) để cấu hình thư mục động
@@ -56,6 +66,7 @@ class TtsHelper {
       const folderName = `event_welcome_${dd}${mm}`;
 
       const arrayBuffer = await response.arrayBuffer();
+      clearTimeout(timer); // đã nhận đủ âm thanh, phần còn lại là upload R2
       const audioBuffer = Buffer.from(arrayBuffer);
       
       // Định vị tệp tin nằm gọn trong thư mục tạm của sự kiện ngày hôm đó
@@ -77,8 +88,11 @@ class TtsHelper {
       return finalUrl;
 
     } catch (error) {
-      logger.error(`❌ [TTS] Lỗi xử lý giọng đọc: ${error.message}`);
+      const msg = error.name === 'AbortError' ? `Viettel không phản hồi sau ${TTS_TIMEOUT_MS / 1000}s, bỏ qua giọng đọc` : error.message;
+      logger.error(`❌ [TTS] Lỗi xử lý giọng đọc: ${msg}`);
       return null; 
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
