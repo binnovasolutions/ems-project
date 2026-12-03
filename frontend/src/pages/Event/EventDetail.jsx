@@ -1,5 +1,5 @@
 // src/pages/Event/EventDetail.jsx
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
@@ -7,6 +7,8 @@ import { useMediaLibrary } from '../../contexts/MediaContext';
 import { useEventDetail } from '../../hooks/useEventDetail';
 import { isVideoUrl } from '../../utils/media';
 import { can } from '../../utils/permissions';
+import { useToast } from '../../components/Toast';
+import { copyText } from '../../utils/inviteLinks';
 
 // Helper: Format ngày giờ để hiển thị Text (hh:mm dd/mm/yyyy)
 const formatFullDateTime = (isoString) => {
@@ -53,17 +55,12 @@ export default function EventDetail() {
 
   const [isEditMode, setIsEditMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [toast, setToast] = useState({ msg: '', type: 'default' });
+  const { showToast, track, toastNode } = useToast();
+  const savingRef = useRef(false); // khóa tức thì chống bấm "Lưu" hai lần trước khi state kịp cập nhật
 
-  const showToast = (msg, type = 'default') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast({ msg: '', type: 'default' }), 3000);
-  };
-
-  const copyToClipboard = (text, successMsg) => {
-    navigator.clipboard.writeText(text).then(() => {
-      showToast(successMsg, 'success');
-    });
+  const copyToClipboard = async (text, successMsg) => {
+    if (await copyText(text)) showToast(successMsg, 'success');
+    else showToast('Không chép được tự động. Hãy bôi đen và sao chép thủ công.', 'error');
   };
 
   const isDirty = useMemo(() => {
@@ -72,7 +69,7 @@ export default function EventDetail() {
   }, [event, originalEvent]);
 
   const handleUpdate = async () => {
-    if (!isDirty || isSaving) return;
+    if (!isDirty || isSaving || savingRef.current) return;
 
     if (!event.Title?.trim() || !event.Description?.trim() || !event.Content?.trim() || !event.Img_url) {
       showToast("Vui lòng điền đủ: Tiêu đề, Mô tả ngắn, Nội dung chi tiết và Ảnh banner!", "error");
@@ -83,6 +80,7 @@ export default function EventDetail() {
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     try {
       const payload = JSON.parse(JSON.stringify(event));
@@ -98,18 +96,19 @@ export default function EventDetail() {
         }
       });
 
-      const res = await apiService.post(ENDPOINTS.UPDATE_EVENT, payload);
+      const res = await track('Đang lưu sự kiện…', () => apiService.post(ENDPOINTS.UPDATE_EVENT, payload));
       if (res?.success || res?.status === 'success') {
         setIsEditMode(false);
-        showToast("Cập nhật thành công!", "success");
+        showToast(`Đã lưu sự kiện: ${event.Title}`, "success");
         clearCache();
         await refresh();
       } else {
-        showToast(res?.error || "Cập nhật thất bại", "error");
+        showToast(`Không lưu được sự kiện: ${res?.error || 'lỗi không rõ'}`, "error");
       }
     } catch (e) {
-      showToast("Lỗi kết nối máy chủ", "error");
+      showToast("Không kết nối được máy chủ. Vui lòng thử lại.", "error");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -276,12 +275,7 @@ export default function EventDetail() {
   return (
     <div className="font-sans max-w-[1200px] mx-auto flex flex-col gap-6 animate-fade-in pb-10">
       {/* TOAST */}
-      {toast.msg && (
-        <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 text-white px-6 py-3.5 rounded-xl shadow-2xl text-base font-bold z-[100] animate-fade-in flex items-center gap-2.5 min-w-[280px] justify-center transition-colors ${toast.type === 'success' ? 'bg-green-600' : toast.type === 'error' ? 'bg-red-600' : 'bg-gray-800'}`}>
-          <i className={`ph ${toast.type === 'success' ? 'ph-check-circle' : toast.type === 'error' ? 'ph-warning' : 'ph-info'}`}></i>
-          <span>{toast.msg}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* TOÀN BỘ NỘI DUNG TRONG KHUNG TRẮNG */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
@@ -290,13 +284,13 @@ export default function EventDetail() {
             <i className="ph ph-calendar-check"></i> Chi tiết sự kiện
           </h2>
 
-          <div className="flex gap-2 w-full md:w-auto">
+          <div className="grid grid-cols-2 gap-2 w-full md:flex md:w-auto">
             {isEditMode ? (
               <>
                 <button type="button" onClick={() => { setEvent(JSON.parse(JSON.stringify(originalEvent))); setIsEditMode(false); }} className="px-4 py-2 rounded-lg font-semibold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-x"></i> Hủy
                 </button>
-                <button type="button" onClick={handleUpdate} disabled={!isDirty || isSaving} className={`px-6 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm flex-1 md:flex-none border ${isDirty ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}`}>
+                <button type="button" onClick={handleUpdate} disabled={!isDirty || isSaving} className={`px-3 md:px-6 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition flex items-center justify-center gap-2 shadow-sm flex-1 md:flex-none border ${isDirty ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95' : 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'}`}>
                   {isSaving ? <i className="ph ph-spinner animate-spin"></i> : <i className="ph ph-floppy-disk"></i>}
                   {isSaving ? 'Đang lưu...' : 'Lưu cập nhật'}
                 </button>
@@ -304,7 +298,7 @@ export default function EventDetail() {
             ) : (
               <>
                 <Link to={`/event/registrations/${event.Event_id}`} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-[#1e3a8a] hover:text-[#1e3a8a] active:scale-95 flex-1 md:flex-none">
-                  <i className="ph ph-users-three"></i> Quản lý check-in
+                  <i className="ph ph-users-three"></i> <span className="md:hidden">Check-in</span><span className="hidden md:inline">Quản lý check-in</span>
                 </Link>
                 {can('ticket.edit', 'ticket.pay') && (
                   <Link to={`/event/guests/${event.Event_id}`} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-white border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-green-700 hover:text-green-700 active:scale-95 flex-1 md:flex-none">
@@ -312,7 +306,7 @@ export default function EventDetail() {
                   </Link>
                 )}
                 <button type="button" onClick={() => setIsEditMode(true)} className="px-4 py-2 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm border bg-[#1e3a8a] text-white border-[#1e3a8a] hover:bg-[#172554] active:scale-95 flex-1 md:flex-none">
-                  <i className="ph ph-pencil-simple"></i> Chỉnh sửa sự kiện
+                  <i className="ph ph-pencil-simple"></i> <span className="md:hidden">Chỉnh sửa</span><span className="hidden md:inline">Chỉnh sửa sự kiện</span>
                 </button>
                 <Link to="/event" className="bg-gray-100 hover:bg-gray-200 border border-gray-200 transition px-4 py-2 rounded-lg font-semibold text-sm text-gray-700 flex items-center justify-center gap-2 shadow-sm active:scale-95 flex-1 md:flex-none">
                   <i className="ph ph-arrow-left"></i> Quay lại
@@ -346,7 +340,7 @@ export default function EventDetail() {
                       </div>
                     )}
                     {event.Img_url && (
-                      <button type="button" onClick={() => copyToClipboard(event.Img_url, 'Đã sao chép link ảnh banner!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
+                      <button type="button" onClick={() => copyToClipboard(event.Img_url, 'Đã chép link ảnh banner')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
                         <i className="ph ph-copy text-sm"></i>
                       </button>
                     )}
@@ -381,7 +375,7 @@ export default function EventDetail() {
                       </div>
                     )}
                     {event.Event_background && (
-                      <button type="button" onClick={() => copyToClipboard(event.Event_background, 'Đã sao chép link ảnh background!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
+                      <button type="button" onClick={() => copyToClipboard(event.Event_background, 'Đã chép link ảnh nền')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
                         <i className="ph ph-copy text-sm"></i>
                       </button>
                     )}
@@ -413,7 +407,7 @@ export default function EventDetail() {
                     )}
                     {event.Event_logo && (
                       <>
-                        <button type="button" onClick={() => copyToClipboard(event.Event_logo, 'Đã sao chép link logo BTC!')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
+                        <button type="button" onClick={() => copyToClipboard(event.Event_logo, 'Đã chép link logo BTC')} className="absolute top-1 right-1 bg-white/90 border border-gray-200 text-gray-700 rounded shadow-sm w-6 h-6 flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:bg-white hover:text-[#1e3a8a] z-10" title="Sao chép link ảnh">
                           <i className="ph ph-copy text-sm"></i>
                         </button>
                         {isEditMode && (
@@ -463,7 +457,7 @@ export default function EventDetail() {
           <div className="col-span-1 lg:col-span-4 flex flex-col gap-5">
             
             <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-5">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Thời gian Bắt đầu <span className="text-red-500">*</span></label>
                   <input 
@@ -486,7 +480,7 @@ export default function EventDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Hạn đăng ký</label>
                   <input 
@@ -599,7 +593,7 @@ export default function EventDetail() {
                   <div className="bg-white border border-gray-200 rounded-lg p-2 shadow-inner flex flex-col gap-2">
                     <div className="flex justify-between items-center px-1">
                       <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Preview Audio</span>
-                      <button type="button" onClick={() => copyToClipboard(event.Event_intro_audio, "Đã sao chép link nhạc!")} className="text-gray-400 hover:text-[#1e3a8a]" title="Sao chép link nhạc">
+                      <button type="button" onClick={() => copyToClipboard(event.Event_intro_audio, 'Đã chép link nhạc hiệu')} className="text-gray-400 hover:text-[#1e3a8a]" title="Sao chép link nhạc">
                         <i className="ph ph-copy"></i>
                       </button>
                     </div>
@@ -628,7 +622,7 @@ export default function EventDetail() {
                 </div>
               </div>
               <div className="border-t border-gray-200 pt-3 mt-1">
-                <button type="button" onClick={() => copyToClipboard(`/events/${event.Event_id}`, "Đã sao chép liên kết nội bộ!")} className="w-full text-xs font-bold text-white bg-[#1e3a8a] px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#172554] transition-colors active:scale-95 shadow-md">
+                <button type="button" onClick={() => copyToClipboard(`/events/${event.Event_id}`, 'Đã chép liên kết nội bộ')} className="w-full text-xs font-bold text-white bg-[#1e3a8a] px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#172554] transition-colors active:scale-95 shadow-md">
                   <i className="ph ph-link text-base"></i> Sao chép liên kết nội bộ
                 </button>
               </div>

@@ -1,5 +1,8 @@
 // src/services/api.service.js
 
+// Thời gian chờ tối đa cho một yêu cầu (mili giây)
+const REQUEST_TIMEOUT_MS = 20000;
+
 export const apiService = {
   // Hàm lõi (_request) xử lý chung
   async _request(method, url, payload = null) {
@@ -30,6 +33,11 @@ export const apiService = {
     if (payload && ['POST', 'PUT', 'PATCH'].includes(method)) {
       options.body = JSON.stringify(payload);
     }
+
+    // Hết thời gian chờ thì hủy yêu cầu: nếu không, mạng treo sẽ làm trang kẹt ở trạng thái "đang lưu" mãi
+    const controller = new AbortController();
+    options.signal = controller.signal;
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
       // Gọi API lên n8n với URL đã có gắn Role
@@ -67,7 +75,12 @@ export const apiService = {
 
     } catch (err) {
       console.error(`Lỗi API Service (${method}):`, err);
-      return { success: false, error: 'Lỗi kết nối đến máy chủ' };
+      if (err?.name === 'AbortError') {
+        return { success: false, error: 'Máy chủ phản hồi quá chậm. Hãy kiểm tra lại trạng thái rồi thử lại.', code: 'TIMEOUT' };
+      }
+      return { success: false, error: 'Không kết nối được máy chủ. Vui lòng thử lại.' };
+    } finally {
+      clearTimeout(timeoutId);
     }
   },
 

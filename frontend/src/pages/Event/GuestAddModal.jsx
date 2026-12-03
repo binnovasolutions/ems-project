@@ -143,7 +143,7 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
       }
       setTopError(res?.error || 'Không thêm được, thử lại sau.');
     } catch {
-      setTopError('Lỗi kết nối máy chủ.');
+      setTopError('Không kết nối được máy chủ. Vui lòng thử lại.');
     } finally {
       if (mounted.current) setSaving(false);
     }

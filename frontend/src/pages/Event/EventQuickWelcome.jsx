@@ -6,6 +6,7 @@ import React, { useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
+import { useToast } from '../../components/Toast';
 
 const AVAILABLE_GATES = [
   { id: '', label: 'Mặc định' },
@@ -28,16 +29,14 @@ export default function EventQuickWelcome() {
   const [sending, setSending] = useState(false);
   const [list, setList] = useState([]); // [{ key, time, Fullname, ..., greeted }] chỉ trong bộ nhớ trình duyệt
   const [sendingKey, setSendingKey] = useState(null); // người đang được gửi lên LED
-  const [toast, setToast] = useState({ msg: '', type: 'default' });
-
-  const showToast = (msg, type = 'default') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast({ msg: '', type: 'default' }), 3000);
-  };
+  const { showToast, track, toastNode } = useToast();
+  const sendingRef = useRef(false); // khóa tức thì chống bấm đúp (state `sending` chỉ cập nhật sau lần vẽ lại)
 
   const setField = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
   const sendToLed = async (data) => {
+    if (sendingRef.current) return false;
+    sendingRef.current = true;
     setSending(true);
     const t0 = Date.now();
     try {
@@ -51,18 +50,19 @@ export default function EventQuickWelcome() {
       };
       if (gate) payload.gate = gate;
 
-      const res = await apiService.post(ENDPOINTS.UPDATE_LED_SCREEN, payload);
+      const res = await track('Đang gửi lên màn hình LED…', () => apiService.post(ENDPOINTS.UPDATE_LED_SCREEN, payload));
       if (res?.success) {
         const seconds = ((Date.now() - t0) / 1000).toFixed(1);
-        showToast(`Đã gửi lên màn hình LED (${seconds}s)`, 'success');
+        showToast(`Đã gửi lên màn hình LED: ${payload.Fullname} (${seconds}s)`, 'success');
         return true;
       }
-      showToast(res?.error || 'Gửi lên màn hình LED thất bại', 'error');
+      showToast(`Không gửi được lên màn hình LED: ${res?.error || 'lỗi không rõ'}`, 'error');
       return false;
     } catch (e) {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
       return false;
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -105,7 +105,7 @@ export default function EventQuickWelcome() {
   const handleAddOnly = () => {
     if (sending || !validate()) return;
     setList(prev => [...prev, { key: Date.now() + Math.random(), time: new Date(), ...form, greeted: false }]);
-    showToast('Đã ghi vào danh sách chờ', 'success');
+    showToast(`Đã ghi vào danh sách chờ: ${form.Fullname.trim()}`, 'success');
     resetForm();
   };
 
@@ -323,13 +323,7 @@ export default function EventQuickWelcome() {
         </div>
       </div>
 
-      {toast.msg && (
-        <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-lg shadow-lg text-sm font-semibold text-white z-50 ${
-          toast.type === 'error' ? 'bg-red-600' : toast.type === 'success' ? 'bg-green-600' : 'bg-gray-800'
-        }`}>
-          {toast.msg}
-        </div>
-      )}
+      {toastNode}
     </div>
   );
 }

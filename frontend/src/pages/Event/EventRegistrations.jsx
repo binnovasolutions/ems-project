@@ -1,5 +1,5 @@
 // src/pages/Event/EventRegistrations.jsx
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
@@ -7,6 +7,9 @@ import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
 import { Bar, SkVal } from '../../components/Skeleton';
 import GuestAddModal from './GuestAddModal';
+import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
+import InviteLinkList from '../../components/InviteLinkList';
+import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const AVAILABLE_GATES = [
   { id: 'gate1', label: 'Cổng 1' },
@@ -18,16 +21,6 @@ const AVAILABLE_GATES = [
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 // Trạng thái thiệp mời: chỉ todo / pending sửa được, còn lại do luồng gửi mail ghi (chỉ xem)
-// Link thiệp mời do n8n ghi: [{type:'image'|'video'|..., url}] (chấp nhận cả chuỗi trơn); chỉ nhận http(s) để an toàn
-const INVITE_LINK_LABEL = { image: 'Ảnh', video: 'Video' };
-const parseInviteLinks = (raw) => (Array.isArray(raw) ? raw : [])
-  .map((l, i) => {
-    const url = typeof l === 'string' ? l : l?.url;
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
-    const type = typeof l === 'string' ? '' : (l?.type || '');
-    return { url, label: INVITE_LINK_LABEL[type] || (type ? String(type) : `Liên kết ${i + 1}`) };
-  })
-  .filter(Boolean);
 const INVITE_LABEL = { todo: 'Chưa gửi', queued: 'Chờ gửi', doing: 'Đang gửi', done: 'Đã gửi', error: 'Gửi lỗi', pending: 'Tạm giữ' };
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 
@@ -67,7 +60,22 @@ export default function EventRegistrations() {
   // STATE ĐẾM NGƯỢC LÀM MỚI NGẦM
   const [countdown, setCountdown] = useState(30);
 
-  const [toast, setToast] = useState({ msg: '', type: 'default' });
+  const { showToast, clearLoading, toastNode } = useToast();
+  // Khóa ngay lập tức chống bấm đúp (state chỉ cập nhật sau lần vẽ lại); quá 0,3 giây mới hiện "Đang lưu…"
+  const busyRef = useRef(false);
+  const busyTimer = useRef(null);
+  const lockBusy = (label) => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    busyTimer.current = setTimeout(() => showToast(label, 'loading'), LOADING_DELAY_MS);
+    return true;
+  };
+  const unlockBusy = () => {
+    clearTimeout(busyTimer.current);
+    clearLoading();
+    busyRef.current = false;
+  };
+  useEffect(() => () => clearTimeout(busyTimer.current), []);
 
   // BỘ LỌC GALA / LOẠI VÉ + MODAL SỬA VÉ (thanh toán Gala)
   const [galaFilter, setGalaFilter] = useState('all');   // all | gala | unpaid | paid | nogala
@@ -78,11 +86,8 @@ export default function EventRegistrations() {
   const [avatarConfirmOpen, setAvatarConfirmOpen] = useState(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-  const showToast = (msg, type = 'default') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast({ msg: '', type: 'default' }), 3000);
-  };
+  // Chỉ dùng trên điện thoại (dưới md): công cụ + số liệu + bộ lọc mặc định thu gọn, bấm "Công cụ" để mở
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // Cập nhật hàm fetch để hỗ trợ tải ngầm (isSilent)
   const fetchRegistrations = async (targetEventId, isSilent = false) => {
@@ -104,7 +109,7 @@ export default function EventRegistrations() {
         if (!isSilent) setError(res?.error || 'Không thể tải danh sách đăng ký.');
       }
     } catch (err) {
-      if (!isSilent) setError('Lỗi kết nối đến máy chủ.');
+      if (!isSilent) setError('Không kết nối được máy chủ. Vui lòng thử lại.');
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -168,7 +173,9 @@ export default function EventRegistrations() {
   const executeToggleAPI = async () => {
     const { ticketId, nextStatus } = confirmModal;
     const currentTimeISO = nextStatus === 'checked-in' ? new Date().toISOString() : null;
+    const who = registrations.find(r => r.Ticket_id === ticketId)?.Fullname || ticketId;
 
+    if (!lockBusy('Đang cập nhật check-in…')) return;
     setIsConfirmLoading(true);
 
     try {
@@ -188,7 +195,7 @@ export default function EventRegistrations() {
           )
         );
         showToast(
-          nextStatus === 'checked-in' ? "Đã check-in thành công!" : "Đã hủy trạng thái check-in!", 
+          nextStatus === 'checked-in' ? `Đã check-in: ${who}` : `Đã hủy check-in: ${who}`,
           "success"
         );
 
@@ -203,18 +210,20 @@ export default function EventRegistrations() {
           setConfirmModal({ isOpen: false, ticketId: null, currentStatus: null, nextStatus: null, stage: 'confirm', guestInfo: null });
         }
       } else {
-        showToast(resData?.error || resData?.message || "Cập nhật trạng thái thất bại", "error");
+        showToast(`Không cập nhật được check-in: ${resData?.error || resData?.message || 'lỗi không rõ'}`, "error");
         setConfirmModal({ isOpen: false, ticketId: null, currentStatus: null, nextStatus: null, stage: 'confirm', guestInfo: null });
       }
     } catch (err) {
-      showToast("Lỗi kết nối máy chủ", "error");
+      showToast("Không kết nối được máy chủ. Vui lòng thử lại.", "error");
       setConfirmModal({ isOpen: false, ticketId: null, currentStatus: null, nextStatus: null, stage: 'confirm', guestInfo: null });
     } finally {
+      unlockBusy();
       setIsConfirmLoading(false);
     }
   };
 
   const handleWelcomeLedFromModal = async (guestData) => {
+    if (!lockBusy('Đang gửi lên màn hình LED…')) return;
     setIsConfirmLoading(true);
     try {
       const payload = {
@@ -226,12 +235,14 @@ export default function EventRegistrations() {
         payload.gate = selectedGate;
       }
 
-      await apiService.post(ENDPOINTS.UPDATE_LED_SCREEN, payload);
-      showToast("Đã gửi thông báo chào mừng thành công.", "success");
+      const ledRes = await apiService.post(ENDPOINTS.UPDATE_LED_SCREEN, payload);
+      if (ledRes && ledRes.success === false) showToast(`Không gửi được lên màn hình LED: ${ledRes.error || 'lỗi không rõ'}`, "error");
+      else showToast(`Đã gửi lời chào lên màn hình LED: ${guestData?.Fullname || guestData?.fullname || 'khách'}`, "success");
     } catch (e) {
       console.error(e);
-      showToast("Lỗi đồng bộ màn hình LED", "error");
+      showToast("Không gửi được lên màn hình LED. Vui lòng thử lại.", "error");
     } finally {
+      unlockBusy();
       setIsConfirmLoading(false);
       setConfirmModal({ isOpen: false, ticketId: null, currentStatus: null, nextStatus: null, stage: 'confirm', guestInfo: null });
     }
@@ -305,15 +316,9 @@ export default function EventRegistrations() {
   const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
   const TICKET_FIELDS = ['Attendee_type', 'Attend_gala', 'Gala_fee', 'Paid'];
 
-  const copyLink = async (url) => {
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch (_) {
-      const ta = document.createElement('textarea');
-      ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
-    }
-    showToast('Đã chép link thiệp mời', 'success');
-  };
+  const onLinkCopied = (l, ok) => (ok
+    ? showToast(`Đã chép ${l.label}`, 'success')
+    : showToast('Không chép được tự động. Hãy mở link rồi sao chép thủ công.', 'error'));
 
   const openTicketModal = (item) => {
     const form = {
@@ -388,6 +393,7 @@ export default function EventRegistrations() {
       return;
     }
 
+    if (!lockBusy('Đang lưu thay đổi…')) return;
     setIsTicketSaving(true);
     try {
       if (personChanged.length > 0) {
@@ -395,7 +401,7 @@ export default function EventRegistrations() {
         personChanged.forEach(k => { body[k] = k === 'Gender' ? (form.Gender || null) : form[k]; });
         const res = await apiService.post(ENDPOINTS.UPDATE_PARTICIPANT, body);
         if (!res?.success) {
-          showToast(res?.error || 'Cập nhật thông tin người tham dự thất bại', 'error');
+          showToast(`Không lưu được thông tin người tham dự: ${res?.error || 'lỗi không rõ'}`, 'error');
           return;
         }
         applyTicketUpdate(item.Ticket_id, res.data);
@@ -412,7 +418,7 @@ export default function EventRegistrations() {
         if (ticketChanged.includes('Paid')) ticketBody.Paid = form.Attend_gala ? form.Paid : false;
         const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, ticketBody);
         if (!res?.success) {
-          showToast(res?.error || 'Cập nhật vé thất bại', 'error');
+          showToast(`Không lưu được thông tin vé: ${res?.error || 'lỗi không rõ'}`, 'error');
           return;
         }
         applyTicketUpdate(item.Ticket_id, res.data);
@@ -424,17 +430,18 @@ export default function EventRegistrations() {
           Invite_status: form.Invite_status
         });
         if (!res?.success) {
-          showToast(res?.error || 'Cập nhật trạng thái thiệp mời thất bại', 'error');
+          showToast(`Không cập nhật được trạng thái thiệp mời: ${res?.error || 'lỗi không rõ'}`, 'error');
           return;
         }
         applyTicketUpdate(item.Ticket_id, res.data);
       }
 
-      showToast('Đã lưu thay đổi', 'success');
+      showToast(`Đã lưu thông tin: ${form.Fullname || item.Fullname || item.Ticket_id}`, 'success');
       setTicketModal({ open: false, item: null, form: null, orig: null });
     } catch (e) {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
     } finally {
+      unlockBusy();
       setIsTicketSaving(false);
     }
   };
@@ -713,12 +720,7 @@ export default function EventRegistrations() {
         </div>
       )}
 
-      {toast.msg && (
-        <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-bold z-[100] animate-fade-in flex items-center gap-2 min-w-[280px] justify-center transition-colors ${toast.type === 'success' ? 'bg-green-600' : toast.type === 'error' ? 'bg-red-600' : 'bg-gray-800'}`}>
-          <i className={`ph ${toast.type === 'success' ? 'ph-check-circle' : toast.type === 'error' ? 'ph-warning' : 'ph-info'}`}></i>
-          <span>{toast.msg}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* MODAL THÊM NGƯỜI THAM DỰ THỦ CÔNG (nhiều dòng 1 lần, tạo vé 'registered' ngay) */}
       {ticketModal.open && ticketModal.form && (() => {
@@ -847,29 +849,9 @@ export default function EventRegistrations() {
                     <div className="col-span-2 md:col-span-4">
                       <span className="block text-[11px] font-bold uppercase tracking-wide text-gray-500 mb-1 h-4">Link thiệp mời</span>
                       {inviteLinks.length > 0 ? (
-                        <div className="flex flex-wrap gap-2 items-center">
-                          {inviteLinks.map((l, i) => (
-                            <span key={i} className="inline-flex items-stretch rounded-lg border border-blue-200 bg-white overflow-hidden text-xs font-semibold">
-                              <a
-                                href={l.url} target="_blank" rel="noopener noreferrer"
-                                className="px-2.5 py-2 md:py-1.5 text-blue-700 hover:bg-blue-50 flex items-center gap-1 whitespace-nowrap"
-                                title={l.url}
-                              >
-                                {l.label} <i className="ph ph-arrow-square-out"></i>
-                              </a>
-                              <button
-                                type="button" onClick={() => copyLink(l.url)}
-                                className="px-2 border-l border-blue-200 text-gray-500 hover:bg-gray-50 cursor-pointer"
-                                title="Chép link"
-                              >
-                                <i className="ph ph-copy"></i>
-                              </button>
-
-                            </span>
-                          ))}
-                        </div>
+                        <InviteLinkList links={inviteLinks} onCopy={onLinkCopied} />
                       ) : (
-                        <div className={readonlyBox}>-</div>
+                        <div className={readonlyBox}>Chưa có link</div>
                       )}
                     </div>
                   </div>
@@ -1036,7 +1018,7 @@ export default function EventRegistrations() {
                     type="button" onClick={saveTicketModal} disabled={!isDirty || isTicketSaving}
                     className="px-5 py-2 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed cursor-pointer transition-colors"
                   >
-                    {isTicketSaving ? 'Đang lưu...' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
+                    {isTicketSaving ? 'Đang lưu…' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
                   </button>
                 </div>
               </div>
@@ -1085,13 +1067,35 @@ export default function EventRegistrations() {
       <div className="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-gray-100 relative md:overflow-hidden flex flex-col gap-4 md:flex-1 md:min-h-0">
 
         <div className="shrink-0 pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
-          <div className="flex flex-col">
+          <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
             <h2 className="text-lg font-bold text-[#1e3a8a] flex items-center gap-2">
               <i className="ph ph-address-book"></i> Quản lý check-in
             </h2>
+            <button
+              type="button"
+              onClick={() => setPanelOpen(o => !o)}
+              aria-expanded={panelOpen}
+              className="md:hidden relative shrink-0 h-8 px-2.5 rounded border border-gray-300 bg-white text-gray-700 text-[13px] font-semibold flex items-center gap-1.5 active:bg-gray-100"
+            >
+              <i className="ph ph-sliders-horizontal text-base"></i>
+              {panelOpen ? 'Thu gọn' : 'Công cụ'}
+              <i className={`ph ph-caret-down text-xs transition-transform ${panelOpen ? 'rotate-180' : ''}`}></i>
+              {!panelOpen && (typeFilter !== 'all' || galaFilter !== 'all') && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" aria-label="Đang lọc"></span>
+              )}
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full lg:w-auto bg-gray-50 p-1 rounded-lg border border-gray-200">
+          {/* Điện thoại, đang thu gọn: một dòng tóm tắt thay cho các thẻ số liệu */}
+          {!panelOpen && (
+            <div className="md:hidden w-full text-[12.5px] font-semibold text-gray-500 font-mono">
+              {loading
+                ? <SkVal>{'00 vé · đã check-in 0 · chưa 00'}</SkVal>
+                : `${stats.total} vé · đã check-in ${stats.checkedIn} · chưa ${stats.registered}`}
+            </div>
+          )}
+
+          <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 w-full lg:w-auto bg-gray-50 p-1 rounded-lg border border-gray-200`}>
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider pl-2">Event ID:</span>
               <input 
@@ -1143,7 +1147,7 @@ export default function EventRegistrations() {
             {can('led.use') && (
               <Link
                 to={`/event/quick-welcome/${eventId}`}
-                className="w-full sm:w-auto bg-amber-500 text-white hover:bg-amber-600 transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap"
+                className={`w-full sm:w-auto bg-amber-500 text-white hover:bg-amber-600 transition-colors px-3 py-1.5 rounded text-xs font-semibold ${panelOpen ? 'flex' : 'hidden'} md:flex items-center justify-center gap-1.5 shadow-sm active:scale-95 whitespace-nowrap`}
                 title="Chào mừng nhanh khách không đăng ký (không lưu danh sách)"
               >
                 <i className="ph ph-hand-waving text-base"></i> Chào nhanh
@@ -1154,7 +1158,7 @@ export default function EventRegistrations() {
               <Link 
                 to={selectedGate ? `/event/led-screen/${eventId}/${selectedGate}` : `/event/led-screen/${eventId}`} 
                 target="_blank"
-                className="w-full sm:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                className={`w-full sm:w-auto bg-white text-[#1e3a8a] hover:bg-[#1e3a8a] hover:text-white border border-[#1e3a8a] transition-colors px-3 py-1.5 rounded text-xs font-semibold ${panelOpen ? 'flex' : 'hidden'} md:flex items-center justify-center gap-1.5 shadow-sm active:scale-95`}
                 title="Mở màn hình LED ở tab mới"
               >
                 <i className="ph ph-monitor-play text-base"></i> Màn hình LED
@@ -1163,14 +1167,14 @@ export default function EventRegistrations() {
 
             <Link 
               to="/event" 
-              className="col-span-2 sm:col-span-1 w-full sm:w-auto bg-gray-100 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+              className={`col-span-2 sm:col-span-1 w-full sm:w-auto bg-gray-100 hover:bg-[#1e3a8a] hover:text-white hover:border-[#1e3a8a] border border-gray-200 transition-colors px-3 py-1.5 rounded text-xs font-semibold text-gray-700 ${panelOpen ? 'flex' : 'hidden'} md:flex items-center justify-center gap-1.5 shadow-sm active:scale-95`}
             >
               <i className="ph ph-arrow-left"></i> Quay lại danh sách
             </Link>
           </div>
         </div>
 
-        <div className="shrink-0 grid grid-cols-3 gap-2 sm:gap-3">
+        <div className={`shrink-0 ${panelOpen ? 'grid' : 'hidden'} md:grid grid-cols-3 gap-2 sm:gap-3`}>
           <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
             <div className="hidden sm:flex w-8 h-8 rounded bg-blue-50 items-center justify-center border border-blue-100 text-[#1e3a8a]">
               <i className="ph ph-ticket text-lg font-bold"></i>
@@ -1203,7 +1207,7 @@ export default function EventRegistrations() {
         </div>
 
         {can('ticket.pay') && (
-          <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className={`shrink-0 ${panelOpen ? 'grid' : 'hidden'} md:grid grid-cols-2 md:grid-cols-4 gap-3`}>
             {[
               { label: 'Vé dự Gala', value: stats.galaCount, color: 'text-[#1e3a8a]' },
               { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
@@ -1245,12 +1249,12 @@ export default function EventRegistrations() {
                 setCountdown(30); // Reset timer khi bấm làm mới thủ công
               }}
               disabled={loading}
-              className="w-full sm:w-auto bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-semibold transition flex items-center justify-center gap-1.5 border border-gray-200 shrink-0"
+              className={`w-full sm:w-auto bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded text-xs font-semibold transition ${panelOpen ? 'flex' : 'hidden'} md:flex items-center justify-center gap-1.5 border border-gray-200 shrink-0`}
             >
               <i className={`ph ph-arrows-clockwise text-base ${loading ? 'animate-spin' : ''}`}></i> Làm mới
             </button>
 
-            <div className="flex items-center gap-1.5 bg-gray-50 p-1 rounded border border-gray-200 w-full sm:w-auto ml-0 sm:ml-2">
+            <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex items-center gap-1.5 bg-gray-50 p-1 rounded border border-gray-200 w-full sm:w-auto ml-0 sm:ml-2`}>
               <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider pl-1.5 whitespace-nowrap">Gate:</span>
               <select 
                 value={selectedGate}
@@ -1287,6 +1291,8 @@ export default function EventRegistrations() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto mt-2 md:mt-0">
+          {/* Điện thoại: 2 ô lọc + Xuất Excel ẩn khi thu gọn ("contents" = không thêm khung mới); tab Tất cả / Đã / Chưa luôn hiện */}
+          <div className={`${panelOpen ? 'contents' : 'hidden'} md:contents`}>
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
@@ -1319,6 +1325,7 @@ export default function EventRegistrations() {
           >
             <i className="ph ph-file-xls text-base"></i> Xuất Excel
           </button>
+          </div>
           <div className="flex bg-gray-100 p-1 rounded w-full md:w-auto border border-gray-200">
             {[
               { id: 'all', label: 'Tất cả' },

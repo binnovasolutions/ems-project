@@ -87,7 +87,7 @@ export default function MediaLibrary() {
           <button 
             type="button"
             onClick={handleOpenLibrary}
-            className="px-8 py-3 bg-[#1e3a8a] hover:bg-[#172554] text-white rounded-xl text-sm font-bold shadow-md transition flex items-center gap-2"
+            className="w-full sm:w-auto px-4 sm:px-8 py-3 bg-[#1e3a8a] hover:bg-[#172554] text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2"
           >
             <i className="ph ph-folders text-xl"></i> Mở Thư Viện Media Hệ Thống
           </button>

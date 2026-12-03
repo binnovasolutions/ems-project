@@ -43,9 +43,9 @@ export default function Sidebar({ menuItems = [], userInfo = {}, onLogout, isOpe
 
   return (
     <aside 
-      className={`fixed md:relative z-50 h-full bg-[#1e3a8a] shrink-0 transition-all duration-300 ease-in-out shadow-2xl md:shadow-none overflow-x-hidden ${
-        isOpen 
-          ? 'w-[240px] translate-x-0' 
+      className={`fixed md:relative z-50 h-full bg-[#1e3a8a] shrink-0 transition-all duration-300 ease-in-out md:shadow-none overflow-x-hidden ${
+        isOpen
+          ? 'w-[240px] translate-x-0 shadow-2xl'
           : 'w-[240px] md:w-[80px] -translate-x-full md:translate-x-0'
       }`}
     >

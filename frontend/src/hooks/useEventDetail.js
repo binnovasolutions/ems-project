@@ -47,7 +47,7 @@ export function useEventDetail(id) {
         delete GLOBAL_EVENT_CACHE[id];
       }
     } catch (err) {
-      setError('Lỗi kết nối máy chủ');
+      setError('Không kết nối được máy chủ. Vui lòng thử lại.');
       delete GLOBAL_EVENT_CACHE[id];
     } finally {
       setLoading(false);

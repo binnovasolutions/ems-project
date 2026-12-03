@@ -1,10 +1,11 @@
 // src/pages/Event/EventCreate.jsx
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { useMediaLibrary } from '../../contexts/MediaContext';
 import { isVideoUrl } from '../../utils/media';
+import { useToast } from '../../components/Toast';
 
 // Helper: Format ngày giờ dùng cho thẻ <input type="datetime-local"> (yyyy-MM-ddThh:mm)
 // Hàm này giúp dịch ngược giờ UTC về giờ Local (Việt Nam) để không bị nhảy giờ
@@ -52,14 +53,11 @@ export default function EventCreate() {
   });
 
   const [isSaving, setIsSaving] = useState(false);
-  const [toast, setToast] = useState({ msg: '', type: 'default' });
-
-  const showToast = (msg, type = 'default') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast({ msg: '', type: 'default' }), 3000);
-  };
+  const { showToast, track, toastNode } = useToast();
+  const savingRef = useRef(false); // khóa tức thì chống bấm "Tạo" hai lần (sẽ tạo ra hai sự kiện)
 
   const handleCreate = async () => {
+    if (savingRef.current) return;
     // --- VALIDATION ---
     if (!event.Title?.trim() || !event.Description?.trim() || !event.Content?.trim() || !event.Img_url) {
       showToast("Vui lòng điền đủ: Tiêu đề, Mô tả ngắn, Nội dung chi tiết và Ảnh banner!", "error");
@@ -70,6 +68,7 @@ export default function EventCreate() {
       return;
     }
 
+    savingRef.current = true;
     setIsSaving(true);
     try {
       // Clone dữ liệu để xử lý trước khi gửi API
@@ -83,10 +82,10 @@ export default function EventCreate() {
         }
       });
 
-      const res = await apiService.post(ENDPOINTS.CREATE_EVENT, payload);
-      
+      const res = await track('Đang tạo sự kiện…', () => apiService.post(ENDPOINTS.CREATE_EVENT, payload));
+
       if (res?.success || res?.status === 'success') {
-        showToast("Tạo sự kiện thành công!", "success");
+        showToast(`Đã tạo sự kiện: ${event.Title}`, "success");
         
         // Chờ dữ liệu trả về để lấy ID mới tạo từ backend
         const newId = res?.data?.id || (Array.isArray(res?.data) && res.data[0]?.id);
@@ -98,17 +97,18 @@ export default function EventCreate() {
           }, 1500);
         } else {
           // Trường hợp backend không trả về ID, thông báo và quay về danh sách
-          showToast("Tạo thành công! Đang quay về danh sách...", "success");
+          showToast(`Đã tạo sự kiện: ${event.Title}. Đang quay về danh sách…`, "success");
           setTimeout(() => {
             navigate('/event');
           }, 1500);
         }
       } else {
-        showToast(res?.error || "Tạo sự kiện thất bại", "error");
+        showToast(`Không tạo được sự kiện: ${res?.error || 'lỗi không rõ'}`, "error");
       }
     } catch (e) {
-      showToast("Lỗi kết nối máy chủ", "error");
+      showToast("Không kết nối được máy chủ. Vui lòng thử lại.", "error");
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -149,12 +149,7 @@ export default function EventCreate() {
   return (
     <div className="font-sans max-w-[1200px] mx-auto flex flex-col gap-6 animate-fade-in pb-10">
       {/* TOAST */}
-      {toast.msg && (
-        <div className={`fixed bottom-8 left-1/2 transform -translate-x-1/2 text-white px-6 py-3.5 rounded-xl shadow-2xl text-base font-bold z-[100] animate-fade-in flex items-center gap-2.5 min-w-[280px] justify-center transition-colors ${toast.type === 'success' ? 'bg-green-600' : toast.type === 'error' ? 'bg-red-600' : 'bg-gray-800'}`}>
-          <i className={`ph ${toast.type === 'success' ? 'ph-check-circle' : toast.type === 'error' ? 'ph-warning' : 'ph-info'}`}></i>
-          <span>{toast.msg}</span>
-        </div>
-      )}
+      {toastNode}
 
       {/* KHUNG NỀN TRẮNG NGUYÊN KHỐI BAO QUANH HEADER VÀ FORM */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 relative overflow-hidden">
@@ -310,7 +305,7 @@ export default function EventCreate() {
           <div className="col-span-1 lg:col-span-4 flex flex-col gap-5">
             
             <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-5">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Thời gian Bắt đầu <span className="text-red-500">*</span></label>
                   <input 
@@ -331,7 +326,7 @@ export default function EventCreate() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className={labelClass}>Hạn đăng ký</label>
                   <input 

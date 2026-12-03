@@ -152,7 +152,7 @@ export default function EventQrScanner() {
         triggerError(resData?.message || resData?.error || 'Mã vé không hợp lệ!');
       }
     } catch (err) {
-      triggerError('Lỗi kết nối máy chủ!');
+      triggerError('Không kết nối được máy chủ!');
     }
   };
 

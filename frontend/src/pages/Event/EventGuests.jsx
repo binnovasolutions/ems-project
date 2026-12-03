@@ -12,6 +12,9 @@ import { GALA_FEE_DEFAULT, fmtFeeInput, parseFeeInput } from '../../utils/guestF
 import { checkImageUrl, describeImageCheck, MIN_AVATAR_SIDE } from '../../utils/imageCheck';
 import GuestAddModal from './GuestAddModal';
 import { Bar, SkVal } from '../../components/Skeleton';
+import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
+import InviteLinkList from '../../components/InviteLinkList';
+import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 const GENDER_TITLE = { male: 'Nam', female: 'Nữ' };
@@ -190,15 +193,57 @@ export default function EventGuests() {
   }, [actOpen]);
   const [viewImage, setViewImage] = useState(null); // { url, name }
   const [confirmBox, setConfirmBox] = useState(null); // { title, message, confirmLabel, tone, onConfirm }
-  const [toast, setToast] = useState(null); // { msg, type, undo }
-  const toastTimer = useRef(null);
+  const { showToast, track, clearLoading, toastNode } = useToast();
 
-  const showToast = (msg, type = 'default', undo = null, ms = 3500) => {
-    clearTimeout(toastTimer.current);
-    setToast({ msg, type, undo });
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 9000 : ms);
+  // Khóa thao tác ghi: mọi lệnh ghi (lưu, thu tiền, thiệp, xóa) đi qua beginSave / endSave.
+  // - savingRef khóa NGAY LẬP TỨC (state `saving` chỉ cập nhật sau lần vẽ lại nên hai cú bấm quá nhanh có thể lọt cả hai);
+  // - `saving` khóa các nút trên màn hình;
+  // - quá 0,3 giây mới hiện thông báo "Đang lưu…" (progress = true: thao tác tự báo tiến độ riêng, không hiện thông báo chung).
+  const savingRef = useRef(false);
+  const loadTimer = useRef(null);
+  const beginSave = (label = 'Đang lưu…', progress = false) => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    if (!progress) loadTimer.current = setTimeout(() => showToast(label, 'loading'), LOADING_DELAY_MS);
+    return true;
   };
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  const endSave = () => {
+    clearTimeout(loadTimer.current);
+    clearLoading();
+    savingRef.current = false;
+    setSaving(false);
+  };
+  useEffect(() => () => clearTimeout(loadTimer.current), []);
+  // Báo lỗi thao tác: "<việc không làm được>: <lý do máy chủ trả về>"
+  const fail = (what, res) => showToast(`${what}: ${res?.error || 'lỗi không rõ'}`, 'error');
+
+  // Link thiệp mời: bấm nhãn "Đã gửi" ở cột Thiệp mời để mở khung nhỏ liệt kê link (mở tab mới / chép link)
+  const [linkPop, setLinkPop] = useState(null); // { ticketId, x, top, bottom }
+  const openLinkPop = (e, item) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setLinkPop(p => (p && p.ticketId === item.Ticket_id ? null : { ticketId: item.Ticket_id, x: r.left + r.width / 2, top: r.top, bottom: r.bottom }));
+  };
+  useEffect(() => {
+    if (!linkPop) return undefined;
+    const close = () => setLinkPop(null);
+    const onDown = (e) => { if (!e.target.closest?.('[data-link-pop]')) close(); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [linkPop]);
+  const onLinkCopied = (l, ok) => {
+    if (ok) { showToast(`Đã chép ${l.label}`, 'success'); setLinkPop(null); }
+    else showToast('Không chép được tự động. Hãy mở link rồi sao chép thủ công.', 'error');
+  };
 
   // Link ảnh đang sửa trong cửa sổ chi tiết: kiểm tra ảnh có tải/hiển thị được không (chờ 500ms sau lần gõ cuối)
   const modalLink = modal ? String(modal.form.Avatar_url || '').trim() : '';
@@ -235,7 +280,7 @@ export default function EventGuests() {
       if (res?.success) setRegistrations((res.data || []).filter(r => r && r.Ticket_id));
       else if (!silent) setError(res?.error || 'Không thể tải danh sách.');
     } catch {
-      if (!silent) setError('Lỗi kết nối đến máy chủ.');
+      if (!silent) setError('Không kết nối được máy chủ. Vui lòng thử lại.');
     } finally {
       if (!silent) setLoading(false);
     }
@@ -327,7 +372,7 @@ export default function EventGuests() {
     const err = validate(form, changed);
     if (err) { showToast(err, 'error'); return false; }
 
-    setSaving(true);
+    if (!beginSave('Đang lưu thông tin…')) return false;
     try {
       const personKeys = changed.filter(k => PERSON_KEYS.includes(k));
       const ticketKeys = changed.filter(k => TICKET_KEYS.includes(k));
@@ -340,7 +385,7 @@ export default function EventGuests() {
           if (!window.confirm(`${res.error}\n\nVẫn lưu số điện thoại này?`)) return false;
           res = await apiService.post(ENDPOINTS.UPDATE_PARTICIPANT, { ...body, Confirm_duplicate: true });
         }
-        if (!res?.success) { showToast(res?.error || 'Lưu thông tin thất bại', 'error'); return false; }
+        if (!res?.success) { fail('Không lưu được thông tin người đăng ký', res); return false; }
         applyUpdate(item.Ticket_id, res.data);
       }
 
@@ -348,15 +393,15 @@ export default function EventGuests() {
         const body = { Ticket_id: item.Ticket_id };
         ticketKeys.forEach(k => { body[k] = toPayload(k, form[k]); });
         const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, body);
-        if (!res?.success) { showToast(res?.error || 'Lưu thông tin vé thất bại', 'error'); return false; }
+        if (!res?.success) { fail('Không lưu được thông tin vé', res); return false; }
         applyUpdate(item.Ticket_id, res.data);
       }
       return true;
     } catch {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
       return false;
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
 
@@ -369,7 +414,7 @@ export default function EventGuests() {
   };
   const cancelEdit = () => { setEditingId(null); setDraft(null); };
   const saveEdit = async (item) => {
-    if (await saveChanges(item, draft, INLINE_KEYS)) { cancelEdit(); showToast('Đã lưu', 'success'); }
+    if (await saveChanges(item, draft, INLINE_KEYS)) { cancelEdit(); showToast(`Đã lưu thông tin: ${draft.Fullname || item.Fullname}`, 'success'); }
   };
 
   // đổi tư cách / tick Dự Gala thì gợi ý số tiền mặc định (vẫn sửa được)
@@ -388,22 +433,22 @@ export default function EventGuests() {
 
   // ---------- thu tiền ----------
   const setPaid = async (item, paid, withUndo = false) => {
-    setSaving(true);
+    if (!beginSave('Đang cập nhật thanh toán…')) return false;
     try {
       const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: paid });
-      if (!res?.success) { showToast(res?.error || 'Cập nhật thanh toán thất bại', 'error'); return false; }
+      if (!res?.success) { fail('Không cập nhật được thanh toán', res); return false; }
       applyUpdate(item.Ticket_id, res.data);
       if (paid && withUndo) {
-        showToast(`Đã xác nhận thanh toán: ${item.Fullname}`, 'success', async () => { await setPaid(item, false); showToast('Đã hoàn tác', 'default'); });
+        showToast(`Đã xác nhận thanh toán: ${item.Fullname}`, 'success', async () => { if (await setPaid(item, false)) showToast(`Đã hoàn tác thanh toán: ${item.Fullname}`, 'default'); });
       } else {
-        showToast(paid ? 'Đã xác nhận thanh toán' : 'Đã chuyển về chưa thanh toán', 'success');
+        showToast(paid ? `Đã xác nhận thanh toán: ${item.Fullname}` : `Đã chuyển về chưa thanh toán: ${item.Fullname}`, 'success');
       }
       return true;
     } catch {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
       return false;
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
   const askUnpay = (item) => setConfirmBox({
@@ -417,18 +462,18 @@ export default function EventGuests() {
   // ---------- xóa đăng ký (chỉ tài khoản có quyền ticket.delete) ----------
   const runDelete = async (items) => {
     const ids = items.map(i => i.Ticket_id);
-    setSaving(true);
+    if (!beginSave('Đang xóa…')) return;
     try {
       const res = await apiService.post(ENDPOINTS.DELETE_TICKETS, { Event_id: eventId, Ticket_ids: ids });
-      if (!res?.success) { showToast(res?.error || 'Xóa thất bại', 'error'); return; }
+      if (!res?.success) { fail('Không xóa được', res); return; }
       const gone = new Set(res.data?.deleted || []);
       setRegistrations(prev => prev.filter(r => !gone.has(r.Ticket_id)));
       setSelected(prev => { const next = new Set(prev); gone.forEach(t => next.delete(t)); return next; });
       showToast(`Đã xóa ${gone.size} đăng ký`, 'success');
     } catch {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
   const askDelete = (items) => {
@@ -446,18 +491,18 @@ export default function EventGuests() {
   // ---------- thiệp mời: xếp hàng / bỏ chờ / gửi lại ----------
   // Chưa gửi thiệp đi: chỉ đổi trạng thái; luồng n8n sau này lấy các vé "Chờ gửi" từng người một.
   const runInvite = async (action, ids) => {
-    setSaving(true);
+    if (!beginSave('Đang cập nhật thiệp mời…')) return null;
     try {
       const res = await apiService.post(ENDPOINTS.INVITE_QUEUE, { Ticket_ids: ids, action });
-      if (!res?.success) { showToast(res?.error || 'Cập nhật thiệp mời thất bại', 'error'); return null; }
+      if (!res?.success) { fail('Không cập nhật được thiệp mời', res); return null; }
       const { changed = [], skipped = [] } = res.data || {};
       changed.forEach(c => applyUpdate(c.Ticket_id, { Invite_status: c.Invite_status }));
       return { changed, skipped };
     } catch {
-      showToast('Lỗi kết nối máy chủ', 'error');
+      showToast('Không kết nối được máy chủ. Vui lòng thử lại.', 'error');
       return null;
     } finally {
-      setSaving(false);
+      endSave();
     }
   };
 
@@ -475,13 +520,13 @@ export default function EventGuests() {
   };
   const unqueueOne = async (item) => {
     const r = await runInvite('unqueue', [item.Ticket_id]);
-    if (r) showToast(r.changed.length ? 'Đã bỏ khỏi hàng chờ' : `Không đổi được: ${summarizeSkipped(r.skipped)}`, r.changed.length ? 'success' : 'error');
+    if (r) showToast(r.changed.length ? `Đã bỏ khỏi hàng chờ gửi: ${item.Fullname}` : `Không bỏ được khỏi hàng chờ: ${summarizeSkipped(r.skipped)}`, r.changed.length ? 'success' : 'error');
   };
   const resendOne = async (item) => {
     const when = item.Invite_sent_at ? fmtTime(item.Invite_sent_at) : 'trước đó';
     if (!window.confirm(`Thiệp của ${item.Fullname} đã gửi lúc ${when} tới ${item.Email || '(không rõ email)'}.\n\nĐưa vào hàng chờ để gửi lại?`)) return;
     const r = await runInvite('resend', [item.Ticket_id]);
-    if (r) showToast(r.changed.length ? 'Đã đưa vào hàng chờ gửi lại' : `Không gửi lại được: ${summarizeSkipped(r.skipped)}`, r.changed.length ? 'success' : 'error', null, 5000);
+    if (r) showToast(r.changed.length ? `Đã đưa vào hàng chờ gửi lại: ${item.Fullname}` : `Không gửi lại được: ${summarizeSkipped(r.skipped)}`, r.changed.length ? 'success' : 'error', null, 5000);
   };
 
   // ---------- chọn nhiều ----------
@@ -508,37 +553,29 @@ export default function EventGuests() {
   const inviteEligible = inviteChecks.filter(x => x.v.ok).map(x => x.r);
   const inviteSkipped = inviteChecks.filter(x => !x.v.ok).map(x => ({ Ticket_id: x.r.Ticket_id, reason: x.v.reason }));
 
-  const runBulkPaid = async () => {
-    setSaving(true);
+  // Xử lý hàng loạt từng người một, báo tiến độ "3/10". Mạng treo (TIMEOUT) thì dừng, phần còn lại tính là chưa làm.
+  const runBulkPay = async (list, paid) => {
+    if (!beginSave('', true)) return;
+    const total = list.length;
     let ok = 0;
-    let fail = 0;
-    for (const item of payEligible) {
+    let failed = 0;
+    for (let i = 0; i < total; i += 1) {
+      const item = list[i];
+      showToast(`${paid ? 'Đang xác nhận thanh toán' : 'Đang hủy thanh toán'} ${i + 1}/${total}…`, 'loading');
       try {
-        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: true });
-        if (res?.success) { applyUpdate(item.Ticket_id, res.data); ok += 1; } else fail += 1;
-      } catch { fail += 1; }
+        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: paid });
+        if (res?.success) { applyUpdate(item.Ticket_id, res.data); ok += 1; } else failed += 1;
+        if (res?.code === 'TIMEOUT') { failed += total - i - 1; break; }
+      } catch { failed += 1; }
     }
-    setSaving(false);
+    endSave();
     setBulk(null);
     setSelected(new Set());
-    showToast(fail ? `Đã thu ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã xác nhận thanh toán ${ok} người`, fail ? 'error' : 'success', null, 5000);
+    const what = paid ? 'xác nhận thanh toán' : 'chuyển về chưa thanh toán';
+    showToast(failed ? `Đã ${what} ${ok}/${total} người, ${failed} người chưa làm được. Hãy kiểm tra lại danh sách.` : `Đã ${what} ${ok} người`, failed ? 'error' : 'success', null, 6000);
   };
-
-  const runBulkUnpaid = async () => {
-    setSaving(true);
-    let ok = 0;
-    let fail = 0;
-    for (const item of unpayEligible) {
-      try {
-        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: false });
-        if (res?.success) { applyUpdate(item.Ticket_id, res.data); ok += 1; } else fail += 1;
-      } catch { fail += 1; }
-    }
-    setSaving(false);
-    setBulk(null);
-    setSelected(new Set());
-    showToast(fail ? `Đã hủy thanh toán ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã chuyển ${ok} người về chưa thanh toán`, fail ? 'error' : 'success', null, 5000);
-  };
+  const runBulkPaid = () => runBulkPay(payEligible, true);
+  const runBulkUnpaid = () => runBulkPay(unpayEligible, false);
 
   const runBulkInvite = async () => {
     const r = await runInvite(inviteAction, inviteEligible.map(x => x.Ticket_id));
@@ -587,9 +624,16 @@ export default function EventGuests() {
     const noEmail = !text(item.Email);
     const showBadge = !(st === 'todo' && canInvite);
     const link = 'underline hover:text-[#1e3a8a] disabled:opacity-40 disabled:no-underline';
+    const hasLinks = parseInviteLinks(item.Invite_links).length > 0;
     return (
       <div className="relative flex justify-center">
-        {showBadge && <span className={`${PILL} ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>}
+        {showBadge && (hasLinks
+          ? (
+            <button type="button" onClick={(e) => openLinkPop(e, item)} data-link-pop title="Bấm để xem link thiệp" className={`${PILL} gap-1 ${INVITE_STYLE[st] || INVITE_STYLE.todo} hover:brightness-95 active:scale-95`}>
+              {INVITE_LABEL[st] || st} <i className="ph ph-link-simple"></i>
+            </button>
+          )
+          : <span className={`${PILL} ${INVITE_STYLE[st] || INVITE_STYLE.todo}`}>{INVITE_LABEL[st] || st}</span>)}
         {canInvite && st === 'todo' && (
           noEmail
             ? <span className={`${PILL} !font-normal text-red-500`}>Thiếu email</span>
@@ -865,10 +909,10 @@ export default function EventGuests() {
     const onSave = async () => {
       // Đổi link ảnh thì phải tải thật được thành ảnh mới cho lưu
       if (changedKeys.includes('Avatar_url')) {
-        const r = await checkImageUrl(form.Avatar_url);
+        const r = await track('Đang kiểm tra ảnh…', () => checkImageUrl(form.Avatar_url));
         if (!r.ok) { showToast(`Link ảnh không dùng được: ${r.reason}`, 'error', null, 5000); return; }
       }
-      if (await saveChanges(live, form, allowed)) { closeModalForce(); showToast('Đã lưu', 'success'); }
+      if (await saveChanges(live, form, allowed)) { closeModalForce(); showToast(`Đã lưu thông tin: ${form.Fullname || live.Fullname}`, 'success'); }
     };
     const closeModalForce = () => { setModal(null); setAvatarUnlocked(false); };
     const askUnlockAvatar = () => setConfirmBox({
@@ -898,6 +942,12 @@ export default function EventGuests() {
                 <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
                 <div>{plainLbl('Check-in lúc')}<div className={ro}>{live.Checked_in_at ? fmtTime(live.Checked_in_at) : 'Chưa check-in'}</div></div>
                 <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
+              </div>
+              <div className="mt-4">
+                {plainLbl('Link thiệp mời')}
+                {parseInviteLinks(live.Invite_links).length > 0
+                  ? <InviteLinkList links={parseInviteLinks(live.Invite_links)} onCopy={onLinkCopied} />
+                  : <div className={`${ro} text-gray-400`}>Chưa có link</div>}
               </div>
             </div>
 
@@ -1004,7 +1054,7 @@ export default function EventGuests() {
             <div className="flex items-center gap-2">
               <button type="button" onClick={requestCloseModal} disabled={saving} className="px-4 py-1.5 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100">Đóng</button>
               <button type="button" onClick={onSave} disabled={!isDirty || saving} className="px-5 py-1.5 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed transition-colors">
-                {saving ? 'Đang lưu...' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
+                {saving ? 'Đang lưu…' : isDirty ? `Lưu thay đổi (${changedKeys.length})` : 'Lưu'}
               </button>
             </div>
           </div>
@@ -1079,10 +1129,29 @@ export default function EventGuests() {
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setBulk(null)} disabled={saving} className="px-4 py-2 rounded border border-gray-300 text-gray-600 text-[15px] font-bold hover:bg-gray-100">Hủy</button>
             <button type="button" onClick={isPay ? runBulkPaid : isUnpay ? runBulkUnpaid : runBulkInvite} disabled={saving || eligibleCount === 0} className={`px-4 py-2 rounded text-white text-[15px] font-bold disabled:opacity-40 ${isPay ? 'bg-green-600 hover:bg-green-700' : isUnpay ? 'bg-red-600 hover:bg-red-700' : 'bg-[#1e3a8a] hover:bg-[#172554]'}`}>
-              {saving ? 'Đang lưu...' : 'Xác nhận'}
+              {saving ? 'Đang xử lý…' : 'Xác nhận'}
             </button>
           </div>
         </div>
+      </div>
+    );
+  };
+
+  // Khung nhỏ liệt kê link thiệp của một vé (mở từ nhãn ở cột Thiệp mời). Đặt cố định theo vị trí nút bấm,
+  // kẹp trong màn hình; không đủ chỗ phía dưới thì hiện phía trên.
+  const renderLinkPop = () => {
+    if (!linkPop) return null;
+    const item = registrations.find(r => r.Ticket_id === linkPop.ticketId);
+    const links = item ? parseInviteLinks(item.Invite_links) : [];
+    if (links.length === 0) return null;
+    const W = Math.min(300, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(linkPop.x - W / 2, window.innerWidth - W - 8));
+    const below = window.innerHeight - linkPop.bottom > 120;
+    const pos = below ? { top: linkPop.bottom + 6 } : { bottom: window.innerHeight - linkPop.top + 6 };
+    return (
+      <div data-link-pop className="fixed z-[80] bg-white border border-gray-200 rounded-xl shadow-xl p-3" style={{ left, width: W, ...pos }}>
+        <div className="text-[12px] font-bold text-gray-500 mb-2 truncate">Link thiệp của {item.Fullname}</div>
+        <InviteLinkList links={links} onCopy={onLinkCopied} />
       </div>
     );
   };
@@ -1092,7 +1161,7 @@ export default function EventGuests() {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const when = (iso) => (iso ? fmtTime(iso) : '');
     const header = ['Mã vé', 'Họ tên', 'Xưng hô', 'SĐT', 'Email', 'Tư cách', 'Chức danh hiệp hội', 'Chức vụ', 'Đơn vị',
-      'Dự Gala', 'Số tiền Gala', 'Thanh toán', 'Giờ thanh toán', 'Thiệp mời', 'Check-in', 'Giờ check-in', 'Giờ đăng ký', 'Ghi chú'];
+      'Dự Gala', 'Số tiền Gala', 'Thanh toán', 'Giờ thanh toán', 'Thiệp mời', 'Link thiệp mời', 'Check-in', 'Giờ check-in', 'Giờ đăng ký', 'Ghi chú'];
     const PAY = { none: 'Không dự Gala', free: 'Không thu', paid: 'Đã thanh toán', unpaid: 'Chưa thanh toán' };
     const rows = registrations.map(r => [
       r.Ticket_id, r.Fullname, GENDER_TITLE[r.Gender] ? (r.Gender === 'male' ? 'Anh' : 'Chị') : '',
@@ -1100,6 +1169,7 @@ export default function EventGuests() {
       r.Email, TYPE_LABEL[r.Attendee_type] || '', r.Role, r.Position, r.Company,
       r.Attend_gala ? 'Có' : 'Không', r.Attend_gala ? (r.Gala_fee || 0) : '',
       PAY[payState(r)], when(r.Paid_at), INVITE_LABEL[r.Invite_status || 'todo'] || '',
+      parseInviteLinks(r.Invite_links).map(l => `${l.label}: ${l.url}`).join(' | '),
       r.Status_ticket === 'checked-in' ? 'Đã check-in' : 'Chưa', when(r.Checked_in_at), when(r.Registered_at), r.Note
     ]);
     const csv = '﻿' + [header, ...rows].map(row => row.map(esc).join(',')).join('\r\n');
@@ -1329,14 +1399,8 @@ export default function EventGuests() {
         </div>
       )}
 
-      {toast && (
-        <div className={`fixed bottom-6 right-6 z-[100] max-w-md text-white px-4 py-3 rounded-xl shadow-2xl text-[15px] font-semibold flex items-center gap-3 ${toast.type === 'error' ? 'bg-red-600' : toast.type === 'success' ? 'bg-green-600' : 'bg-gray-800'}`}>
-          <span>{toast.msg}</span>
-          {toast.undo && (
-            <button type="button" onClick={() => { const fn = toast.undo; setToast(null); fn(); }} className="underline font-bold shrink-0">Hoàn tác</button>
-          )}
-        </div>
-      )}
+      {renderLinkPop()}
+      {toastNode}
     </div>
   );
 }
