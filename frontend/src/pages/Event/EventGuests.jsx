@@ -938,20 +938,6 @@ export default function EventGuests() {
 
           <div className="px-4 sm:px-5 py-3 space-y-3 overflow-y-auto bg-white">
             <div className={card}>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3 gap-y-4">
-                <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
-                <div>{plainLbl('Check-in lúc')}<div className={ro}>{live.Checked_in_at ? fmtTime(live.Checked_in_at) : 'Chưa check-in'}</div></div>
-                <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
-              </div>
-              <div className="mt-4">
-                {plainLbl('Link thiệp mời')}
-                {parseInviteLinks(live.Invite_links).length > 0
-                  ? <InviteLinkList links={parseInviteLinks(live.Invite_links)} onCopy={onLinkCopied} />
-                  : <div className={`${ro} text-gray-400`}>Chưa có link</div>}
-              </div>
-            </div>
-
-            <div className={card}>
               <div className="flex flex-col sm:flex-row gap-4">
                 <div className="sm:w-28 shrink-0">
                   {plainLbl('Ảnh')}
@@ -963,26 +949,36 @@ export default function EventGuests() {
                     onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(form.Fullname, 'ff0000'); }}
                   />
                 </div>
-                <div className="flex-1 grid grid-cols-2 gap-x-3 gap-y-4">
-                  <div className="col-span-2 sm:col-span-1">{lbl('Họ tên', 'Fullname')}<input type="text" value={form.Fullname} disabled={dis} onChange={e => setForm({ Fullname: e.target.value })} className={inp('Fullname')} /></div>
-                  <div className="col-span-2 sm:col-span-1">{lbl('Tên gọi khác', 'Alt_name')}<input type="text" value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} className={inp('Alt_name')} /></div>
-                  <div>{lbl('Xưng hô', 'Gender')}
-                    <select value={form.Gender || ''} disabled={dis} onChange={e => setForm({ Gender: e.target.value })} className={inp('Gender')}>
-                      <option value="">Khác</option>
-                      <option value="male">Anh</option>
-                      <option value="female">Chị</option>
-                    </select>
+                <div className="flex-1 min-w-0 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
+                    <div>{lbl('Họ tên', 'Fullname')}<input type="text" value={form.Fullname} disabled={dis} onChange={e => setForm({ Fullname: e.target.value })} className={inp('Fullname')} /></div>
+                    <div>{lbl('Tên gọi khác', 'Alt_name')}<input type="text" value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} className={inp('Alt_name')} /></div>
                   </div>
-                  <div>{lbl('Số điện thoại', 'Phone')}<input type="text" value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} className={inp('Phone')} /></div>
-                  <div className="col-span-2">{lbl('Email', 'Email')}<input type="text" value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} className={inp('Email')} /></div>
+                  {/* Xưng hô, số điện thoại, email nằm chung một hàng */}
+                  <div className="grid grid-cols-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-3 gap-y-4">
+                    <div>{lbl('Xưng hô', 'Gender')}
+                      <select value={form.Gender || ''} disabled={dis} onChange={e => setForm({ Gender: e.target.value })} className={inp('Gender')}>
+                        <option value="">Khác</option>
+                        <option value="male">Anh</option>
+                        <option value="female">Chị</option>
+                      </select>
+                    </div>
+                    <div>{lbl('Số điện thoại', 'Phone')}<input type="text" value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} className={inp('Phone')} /></div>
+                    <div className="col-span-2 sm:col-span-1">{lbl('Email', 'Email')}<input type="text" value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} className={inp('Email')} /></div>
+                  </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-                <div className="col-span-2">{lbl('Chức danh hiệp hội', 'Role')}<input type="text" value={form.Role} disabled={dis} onChange={e => setForm({ Role: e.target.value })} className={inp('Role')} /></div>
+              {/* Chức danh hiệp hội | chức vụ + công ty: một hàng, vạch đứng ngăn hai cụm */}
+              <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-4">
+                <div className="col-span-2 sm:col-span-1">{lbl('Chức danh hiệp hội', 'Role')}<input type="text" value={form.Role} disabled={dis} onChange={e => setForm({ Role: e.target.value })} className={inp('Role')} /></div>
+                <div className="hidden sm:block bg-blue-300 rounded-full" aria-hidden="true"></div>
                 <div>{lbl('Chức vụ', 'Position')}<input type="text" value={form.Position} disabled={dis} onChange={e => setForm({ Position: e.target.value })} className={inp('Position')} /></div>
                 <div>{lbl('Công ty / đơn vị', 'Company')}<input type="text" value={form.Company} disabled={dis} onChange={e => setForm({ Company: e.target.value })} className={inp('Company')} /></div>
-                <div className="col-span-2">{lbl('Ghi chú', 'Note')}<input type="text" value={form.Note} disabled={dis} onChange={e => setForm({ Note: e.target.value })} className={inp('Note')} /></div>
-                <div className="col-span-2">
+              </div>
+              {/* Ghi chú và link ảnh chân dung: một hàng */}
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] gap-x-3 gap-y-4">
+                <div>{lbl('Ghi chú', 'Note')}<input type="text" value={form.Note} disabled={dis} onChange={e => setForm({ Note: e.target.value })} className={inp('Note')} /></div>
+                <div>
                   {lbl('Link ảnh chân dung', 'Avatar_url', avatarCheck && {
                     text: avatarCheck.status === 'checking' ? 'Đang kiểm tra ảnh…' : describeImageCheck(avatarCheck),
                     cls: avatarCheck.status === 'bad' ? 'text-red-600' : avatarCheck.status === 'ok' ? (Math.min(avatarCheck.w, avatarCheck.h) < MIN_AVATAR_SIDE ? 'text-amber-600' : 'text-green-600') : 'text-gray-400'
@@ -1009,40 +1005,55 @@ export default function EventGuests() {
               </div>
             </div>
 
-            <div className={card}>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-3 gap-y-4">
-                <div>
-                  {lbl('Tư cách', 'Attendee_type')}
-                  <select value={form.Attendee_type || ''} disabled={disT} onChange={e => setForm({ Attendee_type: e.target.value })} className={inp('Attendee_type')}>
-                    <option value="">Chưa rõ</option>
-                    <option value="member">Hội viên</option>
-                    <option value="guest">Khách</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  {lbl('Dự Gala', 'Attend_gala')}
-                  <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 shrink-0 cursor-pointer">
+            {/* Hai cụm cạnh nhau: bên trái tư cách / Gala / thanh toán, bên phải đăng ký lúc / thiệp mời */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className={card}>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+                  <div>
+                    {lbl('Tư cách', 'Attendee_type')}
+                    <select value={form.Attendee_type || ''} disabled={disT} onChange={e => setForm({ Attendee_type: e.target.value })} className={inp('Attendee_type')}>
+                      <option value="">Chưa rõ</option>
+                      <option value="member">Hội viên</option>
+                      <option value="guest">Khách</option>
+                    </select>
+                  </div>
+                  <div>
+                    {lbl('Dự Gala', 'Attend_gala')}
+                    <label className={`flex items-center gap-2 h-[34px] px-3 rounded-lg border text-sm font-semibold text-gray-700 cursor-pointer ${isChanged('Attend_gala') ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'} ${disT ? 'opacity-60 cursor-not-allowed' : ''}`}>
                       <input type="checkbox" className="w-4 h-4" checked={!!form.Attend_gala} disabled={disT} onChange={e => setForm({ Attend_gala: e.target.checked })} /> Có dự
                     </label>
-                    <div className="flex-1 min-w-0">
-                      <input
-                        className={`${inp('Gala_fee')} font-mono`}
-                        inputMode="numeric"
-                        value={fmtFeeInput(form.Gala_fee)}
-                        disabled={disT || !form.Attend_gala}
-                        onChange={e => setForm({ Gala_fee: parseFeeInput(e.target.value) })}
-                        placeholder="Số tiền (0 = không thu)"
-                        aria-label="Số tiền Gala"
-                      />
-                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    {lbl('Số tiền Gala', 'Gala_fee')}
+                    <input
+                      className={`${inp('Gala_fee')} font-mono`}
+                      inputMode="numeric"
+                      value={fmtFeeInput(form.Gala_fee)}
+                      disabled={disT || !form.Attend_gala}
+                      onChange={e => setForm({ Gala_fee: parseFeeInput(e.target.value) })}
+                      placeholder="Số tiền (0 = không thu)"
+                      aria-label="Số tiền Gala"
+                    />
                   </div>
                 </div>
+                {/* Chiều cao cố định, giờ thanh toán cùng hàng với nút: đổi trạng thái thanh toán không làm cửa sổ nhảy */}
+                <div className="flex items-center justify-between gap-3 min-h-[2.25rem]">
+                  <span className="text-[11.5px] font-bold uppercase tracking-wide text-gray-500">Thanh toán</span>
+                  <PayCell item={live} inline />
+                </div>
               </div>
-              {/* Chiều cao cố định, giờ thanh toán cùng hàng với nút: đổi trạng thái thanh toán không làm cửa sổ nhảy */}
-              <div className="flex items-center justify-between gap-3 min-h-[2.25rem]">
-                <span className="text-[11.5px] font-bold uppercase tracking-wide text-gray-500">Thanh toán</span>
-                <PayCell item={live} inline />
+
+              <div className={card}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
+                  <div>{plainLbl('Đăng ký lúc')}<div className={ro}>{fmtTime(live.Registered_at)}</div></div>
+                  <div>{plainLbl('Thiệp mời')}<div className={ro}>{INVITE_LABEL[live.Invite_status || 'todo']}{live.Invite_sent_at ? ` · ${fmtTime(live.Invite_sent_at)}` : ''}</div></div>
+                </div>
+                <div>
+                  {plainLbl('Link thiệp mời')}
+                  {parseInviteLinks(live.Invite_links).length > 0
+                    ? <InviteLinkList links={parseInviteLinks(live.Invite_links)} onCopy={onLinkCopied} />
+                    : <div className={`${ro} text-gray-400`}>Chưa có link</div>}
+                </div>
               </div>
             </div>
           </div>

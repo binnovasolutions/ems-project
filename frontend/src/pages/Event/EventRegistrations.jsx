@@ -1067,10 +1067,8 @@ export default function EventRegistrations() {
       <div className="bg-white p-3 sm:p-4 rounded-xl shadow-sm border border-gray-100 relative md:overflow-hidden flex flex-col gap-4 md:flex-1 md:min-h-0">
 
         <div className="shrink-0 pb-3 border-b border-gray-200 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
-          <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
-            <h2 className="text-lg font-bold text-[#1e3a8a] flex items-center gap-2">
-              <i className="ph ph-address-book"></i> Quản lý check-in
-            </h2>
+          {/* Tiêu đề trang đã có trên thanh trên cùng nên không lặp lại ở đây; chỉ còn nút Công cụ trên điện thoại */}
+          <div className="md:hidden flex items-center justify-end gap-2 w-full">
             <button
               type="button"
               onClick={() => setPanelOpen(o => !o)}
@@ -1174,53 +1172,44 @@ export default function EventRegistrations() {
           </div>
         </div>
 
-        <div className={`shrink-0 ${panelOpen ? 'grid' : 'hidden'} md:grid grid-cols-3 gap-2 sm:gap-3`}>
-          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:flex w-8 h-8 rounded bg-blue-50 items-center justify-center border border-blue-100 text-[#1e3a8a]">
-              <i className="ph ph-ticket text-lg font-bold"></i>
-            </div>
-            <div>
-              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Tổng lượt đăng ký</span>
-              <span className="text-lg font-black text-gray-800 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.total}</span>
-            </div>
-          </div>
-
-          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:flex w-8 h-8 rounded bg-green-50 items-center justify-center border border-green-100 text-green-600">
-              <i className="ph ph-user-check text-lg font-bold"></i>
-            </div>
-            <div>
-              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Đã Check-in</span>
-              <span className="text-lg font-black text-green-600 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.checkedIn}</span>
-            </div>
-          </div>
-
-          <div className="bg-gray-50 border border-gray-200 py-2 px-2 sm:px-3 rounded-lg flex items-center gap-2 sm:gap-3">
-            <div className="hidden sm:flex w-8 h-8 rounded bg-yellow-50 items-center justify-center border border-yellow-100 text-yellow-600">
-              <i className="ph ph-clock text-lg font-bold"></i>
-            </div>
-            <div>
-              <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Chưa Check-In</span>
-              <span className="text-lg font-black text-yellow-600 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.registered}</span>
-            </div>
-          </div>
-        </div>
-
-        {can('ticket.pay') && (
-          <div className={`shrink-0 ${panelOpen ? 'grid' : 'hidden'} md:grid grid-cols-2 md:grid-cols-4 gap-3`}>
+        {/* Số liệu gọn một hàng: cụm check-in | cụm thanh toán Gala (hai cơ chế khác nhau nên có vạch ngăn) */}
+        <div className={`shrink-0 ${panelOpen ? 'flex' : 'hidden'} md:flex flex-col xl:flex-row xl:items-stretch gap-2 xl:gap-3`}>
+          <div className="grid grid-cols-3 gap-2 md:flex md:flex-[3.4] md:gap-2">
             {[
-              { label: 'Vé dự Gala', value: stats.galaCount, color: 'text-[#1e3a8a]' },
-              { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
-              { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
-              { label: 'Còn phải thu', value: fmtMoney(stats.expected - stats.collected), color: 'text-amber-600' },
+              { label: 'Tổng đăng ký', value: stats.total, color: 'text-gray-800', icon: 'ph-ticket' },
+              { label: 'Đã check-in', value: stats.checkedIn, color: 'text-green-600', icon: 'ph-user-check' },
+              { label: 'Chưa check-in', value: stats.registered, color: 'text-yellow-600', icon: 'ph-clock' },
             ].map(card => (
-              <div key={card.label} className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg">
-                <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">{card.label}</span>
-                <span className={`text-lg font-black font-mono leading-none ${card.color}`}>{loading ? <SkVal ph="000.000đ" /> : card.value}</span>
+              <div key={card.label} className="bg-gray-50 border border-gray-200 py-1.5 px-2 sm:px-3 rounded-lg flex items-center gap-2 md:flex-1 md:min-w-0">
+                <i className={`ph ${card.icon} hidden 2xl:block text-lg text-gray-400`}></i>
+                <div className="min-w-0">
+                  <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">{card.label}</span>
+                  <span className={`text-base font-black font-mono leading-none ${card.color}`}>{loading ? <SkVal ph="00" /> : card.value}</span>
+                </div>
               </div>
             ))}
           </div>
-        )}
+
+          {can('ticket.pay') && (
+            <>
+              <div className="hidden xl:block w-px bg-gray-300 self-stretch" aria-hidden="true"></div>
+              <div className="grid grid-cols-2 gap-2 md:flex md:flex-[5.4] md:gap-2">
+                {[
+                  { label: 'Vé dự Gala', value: stats.galaCount, color: 'text-[#1e3a8a]', grow: 'md:flex-1' },
+                  { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600', grow: 'md:flex-1' },
+                  // Số tiền có thể tới hàng trăm triệu nên hai thẻ tiền rộng hơn hai thẻ đếm số
+                  { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600', grow: 'md:flex-[1.5]' },
+                  { label: 'Còn phải thu', value: fmtMoney(stats.expected - stats.collected), color: 'text-amber-600', grow: 'md:flex-[1.5]' },
+                ].map(card => (
+                  <div key={card.label} className={`bg-gray-50 border border-gray-200 py-1.5 px-3 rounded-lg md:min-w-0 ${card.grow}`}>
+                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider leading-tight">{card.label}</span>
+                    <span className={`text-base font-black font-mono leading-none ${card.color}`}>{loading ? <SkVal ph="000.000đ" /> : card.value}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
 
         <div className="shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
           <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
