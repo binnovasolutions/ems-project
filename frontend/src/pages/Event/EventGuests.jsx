@@ -149,6 +149,8 @@ const SkeletonCard = ({ idx }) => (
   </div>
 );
 
+// Ô đang sửa trên dòng mà khác giá trị gốc: nền vàng, viền vàng (giống cửa sổ chi tiết) để biết ô nào đã đổi
+const CHANGED_CLS = '!bg-amber-50 !border-amber-400';
 const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
 const selectCls = 'border border-gray-300 rounded px-2 h-8 text-[13px] bg-white';
 
@@ -284,6 +286,14 @@ export default function EventGuests() {
     } finally {
       if (!silent) setLoading(false);
     }
+  };
+
+  // Nút "Tải lại": icon xoay ít nhất 0,7 giây để người dùng thấy là đã bấm (tải nhanh quá thì icon chưa kịp xoay)
+  const [spinning, setSpinning] = useState(false);
+  const reloadClick = async () => {
+    setSpinning(true);
+    await Promise.all([fetchList(false), new Promise(r => setTimeout(r, 700))]);
+    setSpinning(false);
   };
 
   // Tải danh sách khi mở trang (cùng kiểu với các trang khác của app)
@@ -678,9 +688,9 @@ export default function EventGuests() {
   const line = (v, cls = '') => (v ? <div className={`truncate ${cls}`} title={v}>{v}</div> : null);
 
   // Ô số tiền Gala: mờ khi chưa tick Dự Gala, nhập được cả 0, tự thêm dấu ngăn cách hàng nghìn
-  const feeInput = (value, disabled, onChange, extra = '') => (
+  const feeInput = (value, disabled, onChange, extra = '', changed = false) => (
     <input
-      className={`${inputCls} font-mono ${extra}`}
+      className={`${inputCls} font-mono ${changed ? CHANGED_CLS : ''} ${extra}`}
       inputMode="numeric"
       value={fmtFeeInput(value)}
       disabled={disabled}
@@ -696,6 +706,8 @@ export default function EventGuests() {
     const checked = selected.has(item.Ticket_id);
     const dirty = editing && changedKeysOf(item, draft, INLINE_KEYS).length > 0;
     const set = (patch) => patchDraft(setDraft, patch);
+    const ch = (k) => editing && norm(k, draft[k]) !== norm(k, item[k]);
+    const ic = (k, extra = '') => `${inputCls} ${ch(k) ? CHANGED_CLS : ''} ${extra}`;
     const noInfo = !canEditInfo;
     const noTicket = !canPay;
     const zebra = idx % 2 === 0 ? 'bg-white' : 'bg-slate-200/70';
@@ -715,12 +727,12 @@ export default function EventGuests() {
             <div className="min-w-0 flex-1">
               {editing ? (
                 <div className="flex gap-1">
-                  <select className={`${inputCls} !w-[4.5rem] shrink-0`} value={draft.Gender || ''} disabled={noInfo} onChange={e => set({ Gender: e.target.value })} aria-label="Xưng hô">
+                  <select className={ic('Gender', '!w-[4.5rem] shrink-0')} value={draft.Gender || ''} disabled={noInfo} onChange={e => set({ Gender: e.target.value })} aria-label="Xưng hô">
                     <option value="">Khác</option>
                     <option value="male">Anh</option>
                     <option value="female">Chị</option>
                   </select>
-                  <input className={inputCls} value={draft.Fullname} disabled={noInfo} onChange={e => set({ Fullname: e.target.value })} aria-label="Họ tên" />
+                  <input className={ic('Fullname')} value={draft.Fullname} disabled={noInfo} onChange={e => set({ Fullname: e.target.value })} aria-label="Họ tên" />
                 </div>
               ) : (
                 <div className="font-bold text-sm text-gray-800 leading-snug break-words">{item.Fullname || '-'}</div>
@@ -734,8 +746,8 @@ export default function EventGuests() {
         <td className="py-2.5 px-2 text-sm text-gray-700">
           {editing ? (
             <div className="flex flex-col gap-1">
-              <input className={inputCls} value={draft.Phone} disabled={noInfo} onChange={e => set({ Phone: e.target.value })} placeholder="SĐT" aria-label="Số điện thoại" />
-              <input className={inputCls} value={draft.Email} disabled={noInfo} onChange={e => set({ Email: e.target.value })} placeholder="Email" aria-label="Email" />
+              <input className={ic('Phone')} value={draft.Phone} disabled={noInfo} onChange={e => set({ Phone: e.target.value })} placeholder="SĐT" aria-label="Số điện thoại" />
+              <input className={ic('Email')} value={draft.Email} disabled={noInfo} onChange={e => set({ Email: e.target.value })} placeholder="Email" aria-label="Email" />
             </div>
           ) : (
             <>
@@ -748,9 +760,9 @@ export default function EventGuests() {
         <td className="py-2.5 px-2 text-sm text-gray-700">
           {editing ? (
             <div className="flex flex-col gap-1">
-              <input className={inputCls} value={draft.Role} disabled={noInfo} onChange={e => set({ Role: e.target.value })} placeholder="Chức danh hiệp hội" aria-label="Chức danh hiệp hội" />
-              <input className={inputCls} value={draft.Position} disabled={noInfo} onChange={e => set({ Position: e.target.value })} placeholder="Chức vụ" aria-label="Chức vụ" />
-              <input className={inputCls} value={draft.Company} disabled={noInfo} onChange={e => set({ Company: e.target.value })} placeholder="Công ty / đơn vị" aria-label="Công ty hoặc đơn vị" />
+              <input className={ic('Role')} value={draft.Role} disabled={noInfo} onChange={e => set({ Role: e.target.value })} placeholder="Chức danh hiệp hội" aria-label="Chức danh hiệp hội" />
+              <input className={ic('Position')} value={draft.Position} disabled={noInfo} onChange={e => set({ Position: e.target.value })} placeholder="Chức vụ" aria-label="Chức vụ" />
+              <input className={ic('Company')} value={draft.Company} disabled={noInfo} onChange={e => set({ Company: e.target.value })} placeholder="Công ty / đơn vị" aria-label="Công ty hoặc đơn vị" />
             </div>
           ) : (
             <>
@@ -765,16 +777,16 @@ export default function EventGuests() {
         <td className="py-2.5 px-2 text-sm text-gray-700">
           {editing ? (
             <div className="flex flex-col gap-1">
-              <select className={inputCls} value={draft.Attendee_type || ''} disabled={noTicket} onChange={e => set({ Attendee_type: e.target.value })} aria-label="Tư cách">
+              <select className={ic('Attendee_type')} value={draft.Attendee_type || ''} disabled={noTicket} onChange={e => set({ Attendee_type: e.target.value })} aria-label="Tư cách">
                 <option value="">Chưa rõ</option>
                 <option value="member">Hội viên</option>
                 <option value="guest">Khách</option>
               </select>
               <div className="flex items-center gap-1.5">
-                <label className="flex items-center gap-1 text-[13px] font-semibold shrink-0">
+                <label className={`flex items-center gap-1 text-[13px] font-semibold shrink-0 rounded px-1 ${ch('Attend_gala') ? 'bg-amber-100 ring-1 ring-amber-400' : ''}`}>
                   <input type="checkbox" className="w-4 h-4" checked={!!draft.Attend_gala} disabled={noTicket} onChange={e => set({ Attend_gala: e.target.checked })} /> Gala
                 </label>
-                {feeInput(draft.Gala_fee, noTicket || !draft.Attend_gala, v => set({ Gala_fee: v }), 'min-w-0')}
+                {feeInput(draft.Gala_fee, noTicket || !draft.Attend_gala, v => set({ Gala_fee: v }), 'min-w-0', ch('Gala_fee'))}
               </div>
             </div>
           ) : (
@@ -1243,8 +1255,8 @@ export default function EventGuests() {
           ))}
         </div>
         <div className={`${panelOpen ? 'flex' : 'hidden'} md:flex items-center gap-2 shrink-0`}>
-          <button type="button" onClick={() => fetchList(false)} disabled={loading || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-40 whitespace-nowrap">
-            <i className="ph ph-arrows-clockwise text-base"></i> Tải lại
+          <button type="button" onClick={reloadClick} disabled={loading || spinning || saving} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap">
+            <i className={`ph ph-arrows-clockwise text-base ${loading || spinning ? 'animate-spin' : ''}`}></i> {loading || spinning ? 'Đang tải…' : 'Tải lại'}
           </button>
           {can('ticket.view') && (
             <Link to={`/event/registrations/${eventId}`} className="px-3 h-9 rounded border border-gray-300 text-gray-700 text-[14px] font-semibold hover:border-[#1e3a8a] hover:text-[#1e3a8a] flex items-center gap-1.5 whitespace-nowrap">
