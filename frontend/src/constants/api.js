@@ -22,5 +22,6 @@ export const ENDPOINTS = {
   ADD_GUESTS: `${API_BASE_URL}/event/add-guests`,
   UPDATE_TICKET_INFO: `${API_BASE_URL}/event/update-ticket-info`,
   UPDATE_LED_SCREEN: `${API_BASE_URL}/event/update-led-screen`,
-  IMPORT_PARTICIPANTS: `${API_BASE_URL}/event/import-participants`
+  IMPORT_PARTICIPANTS: `${API_BASE_URL}/event/import-participants`,
+  DELETE_TICKETS: `${API_BASE_URL}/event/delete-tickets`
 };

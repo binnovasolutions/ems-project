@@ -170,6 +170,17 @@ class EventCmsController {
       return res.status(500).json({ status: 'failed', message: error.message });
     }
   }
+
+  async deleteTickets(req, res) {
+    try {
+      const { Ticket_ids, Event_id } = req.body;
+      const result = await eventCmsService.deleteTickets(Ticket_ids, Event_id, req.admin?.Fullname);
+      return res.json({ status: 'success', error_code: null, message: `Đã xóa ${result.deleted.length} đăng ký`, data: result });
+    } catch (error) {
+      logger.error('❌ [CMS EVENT] Lỗi deleteTickets:', error.message);
+      return res.status(error.status || 500).json({ status: 'failed', message: error.message });
+    }
+  }
 }
 
 module.exports = new EventCmsController();

@@ -41,6 +41,8 @@ router.post('/event/invite-queue', requirePerm('ticket.invite'), eventController
 router.post('/event/update-participant', requirePerm('ticket.edit'), eventController.updateParticipantInfo);
 router.post('/event/update-ticket-info', requirePerm('ticket.pay'), eventController.updateTicketInfo);
 router.post('/event/import-participants', requirePerm('ticket.add'), eventController.importParticipants);
+// Xóa đăng ký: chỉ tài khoản có quyền 'ticket.delete' (admin có '*' nên mặc định chỉ admin)
+router.post('/event/delete-tickets', requirePerm('ticket.delete'), eventController.deleteTickets);
 
 // 3. Tín hiệu màn hình LED (admin + staff)
 router.post('/event/update-led-screen', requirePerm('led.use'), eventController.updateLedScreen);

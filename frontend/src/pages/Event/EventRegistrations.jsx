@@ -5,6 +5,7 @@ import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
+import { Bar, SkVal } from '../../components/Skeleton';
 import GuestAddModal from './GuestAddModal';
 
 const AVAILABLE_GATES = [
@@ -1176,7 +1177,7 @@ export default function EventRegistrations() {
             </div>
             <div>
               <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Tổng lượt đăng ký</span>
-              <span className="text-lg font-black text-gray-800 font-mono leading-none">{loading ? '...' : stats.total}</span>
+              <span className="text-lg font-black text-gray-800 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.total}</span>
             </div>
           </div>
 
@@ -1186,7 +1187,7 @@ export default function EventRegistrations() {
             </div>
             <div>
               <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Đã Check-in</span>
-              <span className="text-lg font-black text-green-600 font-mono leading-none">{loading ? '...' : stats.checkedIn}</span>
+              <span className="text-lg font-black text-green-600 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.checkedIn}</span>
             </div>
           </div>
 
@@ -1196,7 +1197,7 @@ export default function EventRegistrations() {
             </div>
             <div>
               <span className="block text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase tracking-tight sm:tracking-wider leading-tight">Chưa Check-In</span>
-              <span className="text-lg font-black text-yellow-600 font-mono leading-none">{loading ? '...' : stats.registered}</span>
+              <span className="text-lg font-black text-yellow-600 font-mono leading-none">{loading ? <SkVal ph="00" /> : stats.registered}</span>
             </div>
           </div>
         </div>
@@ -1211,7 +1212,7 @@ export default function EventRegistrations() {
             ].map(card => (
               <div key={card.label} className="bg-gray-50 border border-gray-200 py-2 px-3 rounded-lg">
                 <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">{card.label}</span>
-                <span className={`text-lg font-black font-mono leading-none ${card.color}`}>{loading ? '...' : card.value}</span>
+                <span className={`text-lg font-black font-mono leading-none ${card.color}`}>{loading ? <SkVal ph="000.000đ" /> : card.value}</span>
               </div>
             ))}
           </div>
@@ -1340,14 +1341,17 @@ export default function EventRegistrations() {
           </div>
         </div>
 
-        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto">
+        <div className="md:flex-1 md:min-h-0 md:overflow-y-auto [scrollbar-gutter:stable]">
         {loading ? (
           <>
           <div className="md:hidden space-y-2">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={`m-sk-${idx}`} className="animate-pulse border border-gray-200 rounded-lg p-3 flex gap-3">
-                <div className="w-11 h-11 rounded-full bg-gray-200 shrink-0"></div>
-                <div className="flex-1 space-y-2"><div className="h-4 bg-gray-200 rounded w-2/3"></div><div className="h-3 bg-gray-100 rounded w-1/2"></div></div>
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={`m-sk-${idx}`} className="border border-gray-200 rounded-lg p-3 bg-white h-[165px]" aria-hidden="true">
+                <div className="flex gap-3">
+                  <Bar className="w-11 h-11 !rounded-full shrink-0" />
+                  <div className="flex-1 space-y-2"><Bar className="h-4 w-2/3" /><Bar className="h-3.5 w-1/2" /><Bar className="h-3 w-3/4" /></div>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3"><Bar className="h-9 flex-1" /><Bar className="h-6 w-24" /></div>
               </div>
             ))}
           </div>

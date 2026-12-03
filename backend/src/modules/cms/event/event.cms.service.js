@@ -707,6 +707,51 @@ class EventCmsService {
     }
     return [];
   }
+
+  // Xóa đăng ký (vé) khỏi danh sách. Xóa hẳn, không hoàn tác được.
+  // Người đăng ký (participant) chỉ bị xóa theo nếu không còn vé nào ở sự kiện khác.
+  async deleteTickets(ticketIds, eventId, adminName) {
+    const fail = (msg, code = 400) => { const e = new Error(msg); e.status = code; return e; };
+    const ids = [...new Set((Array.isArray(ticketIds) ? ticketIds : []).map(String).filter(Boolean))];
+    if (ids.length === 0) throw fail('Chưa chọn đăng ký nào');
+    if (ids.length > 200) throw fail('Mỗi lần xóa tối đa 200 đăng ký');
+    if (!eventId) throw fail('Thiếu mã sự kiện');
+
+    // Chỉ xóa vé thuộc đúng sự kiện đang mở, tránh gửi nhầm mã vé của sự kiện khác
+    const { data: tickets, error: tErr } = await supabase
+      .from('event_ticket')
+      .select('Ticket_id, Participant_id')
+      .eq('Event_id', eventId)
+      .in('Ticket_id', ids);
+    if (tErr) throw tErr;
+    if (!tickets || tickets.length === 0) return { deleted: [], skipped: ids };
+
+    const okIds = tickets.map(t => t.Ticket_id);
+    const { data: removed, error: dErr } = await supabase
+      .from('event_ticket')
+      .delete()
+      .eq('Event_id', eventId)
+      .in('Ticket_id', okIds)
+      .select('Ticket_id');
+    if (dErr) throw dErr;
+    const deleted = (removed || []).map(r => r.Ticket_id);
+
+    // Dọn người đăng ký mồ côi (không còn vé nào)
+    const codes = [...new Set(tickets.filter(t => deleted.includes(t.Ticket_id)).map(t => t.Participant_id).filter(Boolean))];
+    if (codes.length > 0) {
+      const { data: still, error: sErr } = await supabase.from('event_ticket').select('Participant_id').in('Participant_id', codes);
+      if (sErr) throw sErr;
+      const keep = new Set((still || []).map(r => r.Participant_id));
+      const orphan = codes.filter(c => !keep.has(c));
+      if (orphan.length > 0) {
+        const { error: pErr } = await supabase.from('participant').delete().in('Participant_code', orphan);
+        if (pErr) logger.error('❌ [CMS EVENT DB] Xóa người đăng ký mồ côi lỗi:', pErr.message);
+      }
+    }
+
+    logger.warn(`🗑️ [CMS EVENT] ${adminName || 'admin'} đã xóa ${deleted.length} đăng ký của sự kiện ${eventId}: ${deleted.join(', ')}`);
+    return { deleted, skipped: ids.filter(i => !deleted.includes(i)) };
+  }
 }
 
 module.exports = new EventCmsService();

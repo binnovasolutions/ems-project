@@ -1,5 +1,5 @@
 // src/pages/Event/GuestAddModal.jsx
-// Pop-up "Thêm khách" (thêm nhanh nhiều dòng) cho trang Danh sách tham gia. Quyền: ticket.add.
+// Pop-up "Thêm khách" (thêm nhanh nhiều dòng) cho trang Danh sách đăng ký. Quyền: ticket.add.
 // - Mỗi dòng một khách; mã vé tạo tự động theo kiểu form đăng ký web (IC-JCIKH27-XXXXXX).
 // - Chỉ nhập link ảnh (không tải ảnh lên): link phải render được, kiểm tra bằng cách tải thật trong trình duyệt.
 // - Trùng SĐT với người đã có: máy chủ báo, BTC xác nhận mới thêm.

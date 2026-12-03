@@ -1,5 +1,5 @@
 // src/pages/Event/EventGuests.jsx
-// Màn hình "Danh sách tham gia" (trước ngày lễ): xem danh sách, sửa thông tin ngay trên dòng, kiểm soát thanh toán Gala,
+// Màn hình "Danh sách đăng ký" (trước ngày lễ): xem danh sách, sửa thông tin ngay trên dòng, kiểm soát thanh toán Gala,
 // đưa thiệp mời vào hàng chờ gửi. Tách khỏi màn hình "Quản lý check-in" (EventRegistrations).
 // Quyền: ticket.edit (sửa thông tin), ticket.pay (Gala, thu tiền), ticket.invite (thiệp mời).
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -11,6 +11,7 @@ import { can } from '../../utils/permissions';
 import { GALA_FEE_DEFAULT, fmtFeeInput, parseFeeInput } from '../../utils/guestFee';
 import { checkImageUrl, describeImageCheck, MIN_AVATAR_SIDE } from '../../utils/imageCheck';
 import GuestAddModal from './GuestAddModal';
+import { Bar, SkVal } from '../../components/Skeleton';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 const GENDER_TITLE = { male: 'Nam', female: 'Nữ' };
@@ -111,6 +112,40 @@ const Extra = ({ children }) => (
 // Chiều cao cố định của mỗi hàng ở bảng (đủ chỗ cho nhãn chính và dòng phụ bên dưới)
 const ROW_H = 'h-[84px]';
 
+// ---------- khung chờ: cùng bảng, cùng cột, cùng chiều cao dòng (ROW_H) và cùng màu xen kẽ với dòng thật ----------
+const zebraOf = (idx) => (idx % 2 === 0 ? 'bg-white' : 'bg-slate-200/70');
+const SkeletonRow = ({ idx }) => (
+  <tr className={`border-b border-gray-200 align-middle ${ROW_H} ${zebraOf(idx)}`} aria-hidden="true">
+    <td className="py-2.5 px-2"><Bar className="mx-auto w-4 h-4" /></td>
+    <td className="py-2.5 px-2">
+      <div className="flex items-center gap-2.5">
+        <Bar className="w-10 h-10 !rounded-full shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1.5"><Bar className="h-3.5 w-3/4" /><Bar className="h-3 w-1/2" /><Bar className="h-2.5 w-2/5" /></div>
+      </div>
+    </td>
+    <td className="py-2.5 px-2"><div className="space-y-1.5"><Bar className="h-3.5 w-3/4" /><Bar className="h-3 w-full" /></div></td>
+    <td className="py-2.5 px-2"><div className="space-y-1.5"><Bar className="h-3.5 w-2/3" /><Bar className="h-3 w-3/4" /><Bar className="h-3 w-1/2" /></div></td>
+    <td className="py-2.5 px-2"><div className="flex items-center gap-2"><Bar className="h-7 w-16" /><Bar className="h-3.5 w-12" /></div></td>
+    <td className="py-2.5 px-2"><Bar className="h-7 w-[6.5rem] mx-auto" /></td>
+    <td className="py-2.5 px-2"><Bar className="h-7 w-[6.5rem] mx-auto" /></td>
+    <td className="py-2.5 px-2"><div className="flex items-center justify-center gap-1"><Bar className="w-8 h-8" /><Bar className="w-8 h-8" /></div></td>
+  </tr>
+);
+// Thẻ trên điện thoại: cao 249px = chiều cao thẻ thật thường gặp (đo ở màn 390px)
+const SkeletonCard = ({ idx }) => (
+  <div className={`border border-gray-200 rounded-lg p-3 h-[249px] ${zebraOf(idx)}`} aria-hidden="true">
+    <div className="flex items-start gap-2">
+      <Bar className="mt-1 w-4 h-4 shrink-0" />
+      <Bar className="w-11 h-11 !rounded-full shrink-0" />
+      <div className="min-w-0 flex-1 space-y-2"><Bar className="h-4 w-3/4" /><Bar className="h-3.5 w-1/2" /><Bar className="h-3 w-2/5" /><Bar className="h-3.5 w-full" /><Bar className="h-3.5 w-4/5" /></div>
+    </div>
+    <div className="mt-3 flex items-start justify-between gap-2">
+      <div className="space-y-3"><Bar className="h-6 w-16" /><Bar className="h-7 w-[6.5rem]" /><Bar className="h-7 w-[6.5rem]" /></div>
+      <Bar className="h-9 w-16" />
+    </div>
+  </div>
+);
+
 const inputCls = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm outline-none focus:border-[#1e3a8a] focus:ring-1 focus:ring-blue-100 bg-white disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed';
 const selectCls = 'border border-gray-300 rounded px-2 h-8 text-[13px] bg-white';
 
@@ -119,6 +154,7 @@ export default function EventGuests() {
   const canEditInfo = can('ticket.edit');
   const canPay = can('ticket.pay');
   const canInvite = can('ticket.invite');
+  const canDelete = can('ticket.delete');
 
   const [eventTitle, setEventTitle] = useState('');
   const [registrations, setRegistrations] = useState([]);
@@ -139,7 +175,17 @@ export default function EventGuests() {
   const canAdd = can('ticket.add');
   const [addOpen, setAddOpen] = useState(false);
   const [avatarCheck, setAvatarCheck] = useState(null); // kết quả kiểm tra link ảnh đang sửa trong cửa sổ chi tiết
-  const [bulk, setBulk] = useState(null); // 'pay' | 'invite' | 'unqueue'
+  const [bulk, setBulk] = useState(null); // 'pay' | 'unpay' | 'invite' | 'unqueue'
+  const [actOpen, setActOpen] = useState(false); // menu "Hành động" cho các dòng đã chọn
+  const actRef = useRef(null);
+  useEffect(() => {
+    if (!actOpen) return undefined;
+    const onDown = (e) => { if (actRef.current && !actRef.current.contains(e.target)) setActOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setActOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [actOpen]);
   const [viewImage, setViewImage] = useState(null); // { url, name }
   const [confirmBox, setConfirmBox] = useState(null); // { title, message, confirmLabel, tone, onConfirm }
   const [toast, setToast] = useState(null); // { msg, type, undo }
@@ -366,6 +412,35 @@ export default function EventGuests() {
     onConfirm: () => setPaid(item, false)
   });
 
+  // ---------- xóa đăng ký (chỉ tài khoản có quyền ticket.delete) ----------
+  const runDelete = async (items) => {
+    const ids = items.map(i => i.Ticket_id);
+    setSaving(true);
+    try {
+      const res = await apiService.post(ENDPOINTS.DELETE_TICKETS, { Event_id: eventId, Ticket_ids: ids });
+      if (!res?.success) { showToast(res?.error || 'Xóa thất bại', 'error'); return; }
+      const gone = new Set(res.data?.deleted || []);
+      setRegistrations(prev => prev.filter(r => !gone.has(r.Ticket_id)));
+      setSelected(prev => { const next = new Set(prev); gone.forEach(t => next.delete(t)); return next; });
+      showToast(`Đã xóa ${gone.size} đăng ký`, 'success');
+    } catch {
+      showToast('Lỗi kết nối máy chủ', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const askDelete = (items) => {
+    const paid = items.filter(i => i.Paid_at && i.Gala_fee > 0).length;
+    const who = items.length === 1 ? items[0].Fullname : `${items.length} đăng ký đã chọn`;
+    setConfirmBox({
+      title: 'Xóa đăng ký',
+      message: `Xóa ${who} khỏi danh sách? Việc này không hoàn tác được${paid > 0 ? `, và ${paid} người trong số này đã được ghi nhận thu tiền Gala (số liệu thu sẽ mất theo)` : ''}.`,
+      confirmLabel: 'Xóa vĩnh viễn',
+      tone: 'danger',
+      onConfirm: () => runDelete(items)
+    });
+  };
+
   // ---------- thiệp mời: xếp hàng / bỏ chờ / gửi lại ----------
   // Chưa gửi thiệp đi: chỉ đổi trạng thái; luồng n8n sau này lấy các vé "Chờ gửi" từng người một.
   const runInvite = async (action, ids) => {
@@ -424,6 +499,8 @@ export default function EventGuests() {
   const bulkItems = registrations.filter(r => selected.has(r.Ticket_id));
   const payEligible = bulkItems.filter(r => payState(r) === 'unpaid');
   const payTotal = payEligible.reduce((s, r) => s + r.Gala_fee, 0);
+  const unpayEligible = bulkItems.filter(r => payState(r) === 'paid');
+  const unpayTotal = unpayEligible.reduce((s, r) => s + r.Gala_fee, 0);
   const inviteAction = bulk === 'unqueue' ? 'unqueue' : 'queue';
   const inviteChecks = bulkItems.map(r => ({ r, v: inviteVerdict(inviteAction, r) }));
   const inviteEligible = inviteChecks.filter(x => x.v.ok).map(x => x.r);
@@ -443,6 +520,22 @@ export default function EventGuests() {
     setBulk(null);
     setSelected(new Set());
     showToast(fail ? `Đã thu ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã xác nhận thanh toán ${ok} người`, fail ? 'error' : 'success', null, 5000);
+  };
+
+  const runBulkUnpaid = async () => {
+    setSaving(true);
+    let ok = 0;
+    let fail = 0;
+    for (const item of unpayEligible) {
+      try {
+        const res = await apiService.post(ENDPOINTS.UPDATE_TICKET_INFO, { Ticket_id: item.Ticket_id, Paid: false });
+        if (res?.success) { applyUpdate(item.Ticket_id, res.data); ok += 1; } else fail += 1;
+      } catch { fail += 1; }
+    }
+    setSaving(false);
+    setBulk(null);
+    setSelected(new Set());
+    showToast(fail ? `Đã hủy thanh toán ${ok} người, lỗi ${fail} người (kiểm tra lại danh sách)` : `Đã chuyển ${ok} người về chưa thanh toán`, fail ? 'error' : 'success', null, 5000);
   };
 
   const runBulkInvite = async () => {
@@ -559,12 +652,12 @@ export default function EventGuests() {
     const set = (patch) => patchDraft(setDraft, patch);
     const noInfo = !canEditInfo;
     const noTicket = !canPay;
-    const zebra = idx % 2 === 0 ? 'bg-white' : 'bg-slate-100/80';
+    const zebra = idx % 2 === 0 ? 'bg-white' : 'bg-slate-200/70';
 
     return (
       <tr
         key={item.Ticket_id}
-        className={`border-b border-gray-200 align-middle transition-opacity ${ROW_H} ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-blue-50`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
+        className={`border-b border-gray-200 align-middle transition-opacity ${ROW_H} ${editing ? 'bg-blue-100/70 shadow-[inset_3px_0_0_#1e3a8a]' : `${zebra} hover:bg-sky-100`} ${dimmed ? 'opacity-35 pointer-events-none select-none' : ''}`}
       >
         <td className="py-2.5 px-2 text-center">
           <input type="checkbox" className="block mx-auto w-4 h-4" checked={checked} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
@@ -667,6 +760,11 @@ export default function EventGuests() {
               <button type="button" onClick={() => openModal(item)} title="Chi tiết" aria-label={`Chi tiết ${item.Fullname}`} className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:border-[#1e3a8a] hover:text-[#1e3a8a]">
                 <i className="ph ph-arrows-out-simple text-base"></i>
               </button>
+              {canDelete && (
+                <button type="button" onClick={() => askDelete([item])} title="Xóa đăng ký" aria-label={`Xóa ${item.Fullname}`} className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 bg-white text-gray-500 hover:border-red-500 hover:text-red-600">
+                  <i className="ph ph-trash text-base"></i>
+                </button>
+              )}
             </div>
           )}
         </td>
@@ -677,7 +775,7 @@ export default function EventGuests() {
   const renderCard = (item, idx) => {
     const subtitle = [item.Role, item.Position, item.Company].filter(Boolean).join(' · ');
     return (
-      <div key={item.Ticket_id} className={`border border-gray-200 rounded-lg p-3 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-100/80'}`}>
+      <div key={item.Ticket_id} className={`border border-gray-200 rounded-lg p-3 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-200/70'}`}>
         <div className="flex items-start gap-2">
           <input type="checkbox" className="mt-1 w-4 h-4" checked={selected.has(item.Ticket_id)} onChange={() => toggleSelect(item.Ticket_id)} aria-label={`Chọn ${item.Fullname}`} />
           <Avatar item={item} size="w-11 h-11" />
@@ -947,11 +1045,14 @@ export default function EventGuests() {
   const renderBulkDialog = () => {
     if (!bulk) return null;
     const isPay = bulk === 'pay';
-    const eligibleCount = isPay ? payEligible.length : inviteEligible.length;
+    const isUnpay = bulk === 'unpay';
+    const eligibleCount = isPay ? payEligible.length : isUnpay ? unpayEligible.length : inviteEligible.length;
     const skippedText = isPay
       ? (bulkItems.length - payEligible.length > 0 ? `Bỏ qua ${bulkItems.length - payEligible.length} người (đã thanh toán, không thu hoặc không dự Gala).` : '')
+      : isUnpay
+      ? (bulkItems.length - unpayEligible.length > 0 ? `Bỏ qua ${bulkItems.length - unpayEligible.length} người (chưa thanh toán hoặc không thu).` : '')
       : (inviteSkipped.length > 0 ? `Bỏ qua ${inviteSkipped.length} người: ${summarizeSkipped(inviteSkipped)}.` : '');
-    const title = isPay ? 'Xác nhận thanh toán Gala' : bulk === 'invite' ? 'Gửi thiệp mời' : 'Bỏ khỏi hàng chờ gửi';
+    const title = isPay ? 'Xác nhận thanh toán Gala' : isUnpay ? 'Hủy thanh toán Gala' : bulk === 'invite' ? 'Gửi thiệp mời' : 'Bỏ khỏi hàng chờ gửi';
     return (
       <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4" onClick={() => !saving && setBulk(null)}>
         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
@@ -959,7 +1060,9 @@ export default function EventGuests() {
           {eligibleCount > 0 ? (
             isPay
               ? <p className="text-[15px] text-gray-600">Xác nhận <b>{eligibleCount}</b> người đã thanh toán, tổng <b>{fmtMoney(payTotal)}</b>.</p>
-              : bulk === 'invite'
+              : isUnpay
+                ? <p className="text-[15px] text-gray-600">Chuyển <b>{eligibleCount}</b> người về "chưa thanh toán". Khoản đã thu ghi nhận trước đó (<b>{fmtMoney(unpayTotal)}</b>) sẽ bị bỏ.</p>
+                : bulk === 'invite'
                 ? (
                   <p className="text-[15px] text-gray-600">
                     Đưa <b>{eligibleCount}</b> thiệp vào hàng chờ gửi.
@@ -973,7 +1076,7 @@ export default function EventGuests() {
           {skippedText && <p className="text-[13px] text-gray-400 mt-2">{skippedText}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => setBulk(null)} disabled={saving} className="px-4 py-2 rounded border border-gray-300 text-gray-600 text-[15px] font-bold hover:bg-gray-100">Hủy</button>
-            <button type="button" onClick={isPay ? runBulkPaid : runBulkInvite} disabled={saving || eligibleCount === 0} className={`px-4 py-2 rounded text-white text-[15px] font-bold disabled:opacity-40 ${isPay ? 'bg-green-600 hover:bg-green-700' : 'bg-[#1e3a8a] hover:bg-[#172554]'}`}>
+            <button type="button" onClick={isPay ? runBulkPaid : isUnpay ? runBulkUnpaid : runBulkInvite} disabled={saving || eligibleCount === 0} className={`px-4 py-2 rounded text-white text-[15px] font-bold disabled:opacity-40 ${isPay ? 'bg-green-600 hover:bg-green-700' : isUnpay ? 'bg-red-600 hover:bg-red-700' : 'bg-[#1e3a8a] hover:bg-[#172554]'}`}>
               {saving ? 'Đang lưu...' : 'Xác nhận'}
             </button>
           </div>
@@ -983,11 +1086,11 @@ export default function EventGuests() {
   };
 
   const statCards = [
-    { label: 'Đăng ký', value: stats.total, color: 'text-gray-800' },
-    { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]' },
-    { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600' },
-    { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600' },
-    { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600' }
+    { label: 'Đăng ký', value: stats.total, color: 'text-gray-800', ph: '00' },
+    { label: 'Dự Gala', value: <>{stats.gala}{stats.free > 0 && <span className="ml-1 text-[11px] font-normal text-gray-400">({stats.free} không thu)</span>}</>, color: 'text-[#1e3a8a]', ph: <>00<span className="ml-1 text-[11px]">(0 không thu)</span></> },
+    { label: 'Đã thu', value: `${stats.paidCount}/${stats.payableCount}`, color: 'text-green-600', ph: '0/0' },
+    { label: 'Tiền đã thu', value: fmtMoney(stats.collected), color: 'text-green-600', ph: '000.000đ' },
+    { label: 'Còn phải thu', value: fmtMoney(stats.remaining), color: 'text-amber-600', ph: '000.000đ' }
   ];
   const nSel = selected.size;
   const barBtn = 'px-3 h-8 rounded text-[13px] font-bold disabled:opacity-40 disabled:cursor-not-allowed';
@@ -1003,7 +1106,7 @@ export default function EventGuests() {
           {statCards.map(c => (
             <div key={c.label} className="bg-gray-50 border border-gray-200 py-1 px-4 min-w-[7.5rem] rounded-lg">
               <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wide leading-tight">{c.label}</span>
-              <span className={`text-[15px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? '...' : c.value}</span>
+              <span className={`text-[15px] font-black font-mono leading-tight whitespace-nowrap ${c.color}`}>{loading ? <SkVal>{c.ph}</SkVal> : c.value}</span>
             </div>
           ))}
         </div>
@@ -1021,6 +1124,12 @@ export default function EventGuests() {
 
       {/* Hàng 2: tìm kiếm, bộ lọc; thao tác trên các dòng đã chọn chỉ hiện khi có chọn */}
       <div className="shrink-0 flex flex-wrap items-center gap-2">
+        {canAdd && (
+          <button type="button" onClick={() => setAddOpen(true)} className="h-8 px-3 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 flex items-center gap-1.5 whitespace-nowrap">
+            <i className="ph ph-user-plus text-base"></i> Thêm khách
+          </button>
+        )}
+        <span className="hidden md:block self-stretch w-px bg-gray-200 mx-0.5"></span>
         <div className="relative w-full md:w-[270px]">
           <i className="ph ph-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
           <input
@@ -1049,20 +1158,39 @@ export default function EventGuests() {
           {Object.entries(INVITE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
 
-        {nSel > 0 && (
+        {(canPay || canInvite || canDelete) && (
           <div className="flex flex-wrap items-center gap-2 pl-2 ml-1 border-l border-gray-200">
-            <span className="text-[13px] font-bold text-[#1e3a8a]">Đã chọn {nSel}</span>
-            {canPay && <button type="button" disabled={saving} onClick={() => setBulk('pay')} className={`${barBtn} bg-green-600 text-white hover:bg-green-700`}>Xác nhận thu</button>}
-            {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('invite')} className={`${barBtn} bg-[#1e3a8a] text-white hover:bg-[#172554]`}>Gửi thiệp</button>}
-            {canInvite && <button type="button" disabled={saving} onClick={() => setBulk('unqueue')} className={`${barBtn} border border-gray-300 text-gray-600 bg-white hover:bg-gray-100`}>Bỏ chờ gửi</button>}
-            <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
+            <div className="relative" ref={actRef}>
+              <button
+                type="button"
+                disabled={nSel === 0 || saving}
+                onClick={() => setActOpen(o => !o)}
+                title={nSel === 0 ? 'Tick chọn khách ở cột đầu để dùng' : undefined}
+                aria-haspopup="menu"
+                aria-expanded={actOpen}
+                className={`${barBtn} border border-gray-300 bg-white text-gray-700 hover:bg-gray-100 flex items-center gap-1.5`}
+              >
+                Hành động{nSel > 0 ? ` (${nSel})` : ''} <i className="ph ph-caret-down text-xs"></i>
+              </button>
+              {actOpen && (
+                <div role="menu" className="absolute left-0 top-full mt-1 z-30 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1">
+                  {canPay && <button type="button" role="menuitem" onClick={() => { setActOpen(false); setBulk('pay'); }} className="w-full text-left px-3 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-100">Xác nhận thanh toán</button>}
+                  {canPay && <button type="button" role="menuitem" onClick={() => { setActOpen(false); setBulk('unpay'); }} className="w-full text-left px-3 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-100">Hủy thanh toán</button>}
+                  {canPay && canInvite && <div className="my-1 border-t border-gray-100"></div>}
+                  {canInvite && <button type="button" role="menuitem" onClick={() => { setActOpen(false); setBulk('invite'); }} className="w-full text-left px-3 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-100">Gửi thiệp</button>}
+                  {canInvite && <button type="button" role="menuitem" onClick={() => { setActOpen(false); setBulk('unqueue'); }} className="w-full text-left px-3 py-2 text-[13px] font-semibold text-gray-700 hover:bg-gray-100">Bỏ chờ gửi</button>}
+                  {canDelete && (canPay || canInvite) && <div className="my-1 border-t border-gray-100"></div>}
+                  {canDelete && <button type="button" role="menuitem" onClick={() => { setActOpen(false); askDelete(registrations.filter(r => selected.has(r.Ticket_id))); }} className="w-full text-left px-3 py-2 text-[13px] font-semibold text-red-600 hover:bg-red-50">Xóa</button>}
+                </div>
+              )}
+            </div>
+            {nSel > 0 && (
+              <>
+                <span className="text-[13px] font-bold text-[#1e3a8a]">Đã chọn {nSel}</span>
+                <button type="button" onClick={() => setSelected(new Set())} title="Bỏ chọn tất cả" aria-label="Bỏ chọn tất cả" className="w-8 h-8 flex items-center justify-center rounded border border-gray-300 text-gray-500 bg-white hover:bg-gray-100"><i className="ph ph-x text-base"></i></button>
+              </>
+            )}
           </div>
-        )}
-
-        {canAdd && (
-          <button type="button" onClick={() => setAddOpen(true)} className="h-8 px-3 rounded bg-green-600 text-white text-[13px] font-bold hover:bg-green-700 flex items-center gap-1.5 whitespace-nowrap">
-            <i className="ph ph-user-plus text-base"></i> Thêm khách
-          </button>
         )}
 
         <span className="text-[13px] text-gray-400 md:ml-auto">Hiển thị {sorted.length}/{registrations.length}</span>
@@ -1070,9 +1198,9 @@ export default function EventGuests() {
 
       {error && <div className="shrink-0 bg-red-50 border border-red-100 text-red-600 text-sm rounded px-3 py-2">{error}</div>}
 
-      <div className="flex-1 min-h-0 overflow-auto">
+      <div className="flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]">
         <div className="min-[1400px]:hidden flex flex-col gap-2">
-          {loading ? <div className="text-center text-base text-gray-400 py-8">Đang tải...</div>
+          {loading ? Array.from({ length: 5 }).map((_, i) => <SkeletonCard key={i} idx={i} />)
             : sorted.length > 0 ? sorted.map(renderCard)
               : <div className="text-center text-base text-gray-400 py-8">Không có khách phù hợp.</div>}
         </div>
@@ -1107,7 +1235,7 @@ export default function EventGuests() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="text-center text-base text-gray-400 py-8">Đang tải...</td></tr>
+              Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} idx={i} />)
             ) : sorted.length > 0 ? sorted.map(renderRow) : (
               <tr><td colSpan={8} className="text-center text-base text-gray-400 py-8">Không có khách phù hợp.</td></tr>
             )}

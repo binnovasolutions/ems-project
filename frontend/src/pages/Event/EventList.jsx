@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { can } from '../../utils/permissions';
+import { Bar } from '../../components/Skeleton';
 
 export default function EventList() {
   const [currentPage, setCurrentPage] = useState(1);
@@ -277,10 +278,12 @@ export default function EventList() {
         <div className="md:hidden space-y-3">
           {loading && !searchTerm && !sortConfig.direction ? (
             Array.from({ length: 3 }).map((_, idx) => (
-              <div key={`m-skeleton-${idx}`} className="animate-pulse border border-gray-200 rounded-lg p-3 space-y-2">
-                <div className="h-4 bg-gray-200 rounded w-24"></div>
-                <div className="h-4 bg-gray-200 rounded w-full"></div>
-                <div className="h-8 bg-gray-100 rounded w-full"></div>
+              <div key={`m-skeleton-${idx}`} className="border border-gray-200 rounded-lg p-3 bg-white h-[190px]" aria-hidden="true">
+                <div className="flex items-center justify-between gap-2"><Bar className="h-4 w-20" /><Bar className="h-5 w-16" /></div>
+                <Bar className="mt-2.5 h-4 w-full" />
+                <Bar className="mt-1.5 h-4 w-2/3" />
+                <div className="mt-3 space-y-2"><Bar className="h-3.5 w-40" /><Bar className="h-3.5 w-40" /></div>
+                <div className="mt-3 flex gap-2"><Bar className="h-9 flex-1" /><Bar className="h-9 flex-1" /><Bar className="h-9 flex-1" /></div>
               </div>
             ))
           ) : displayEventList.length > 0 ? (
@@ -317,7 +320,7 @@ export default function EventList() {
                           to={`/event/guests/${item.Event_id}`}
                           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-green-700 bg-green-700 text-white rounded-md text-[12px] font-bold whitespace-nowrap"
                         >
-                          <i className="ph ph-address-book text-base"></i> Danh sách tham gia
+                          <i className="ph ph-address-book text-base"></i> Danh sách đăng ký
                         </Link>
                       )}
                       {can('event.edit') && (
@@ -449,7 +452,7 @@ export default function EventList() {
                               to={`/event/guests/${item.Event_id}`}
                               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 border border-green-700 text-green-700 bg-white hover:bg-green-700 hover:text-white rounded-md text-[11px] font-bold transition-colors shadow-sm whitespace-nowrap"
                             >
-                              <i className="ph ph-address-book text-sm"></i> Danh sách tham gia
+                              <i className="ph ph-address-book text-sm"></i> Danh sách đăng ký
                             </Link>
                           )}
                         </div>
