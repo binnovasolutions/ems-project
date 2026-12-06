@@ -9,6 +9,15 @@ const clean = (v, max) => {
   return t === '' ? null : t.slice(0, max);
 };
 
+// Hạng khách của vé (standard, vip...): danh sách hạng do giao diện quy định, ở đây chỉ chuẩn hóa chữ:
+// thường, bỏ dấu, khoảng trắng -> '-', chỉ giữ a-z 0-9 _ -, tối đa 30 ký tự; rỗng thì về 'standard'.
+const DEFAULT_TIER = 'standard';
+function normalizeTier(raw) {
+  const t = String(raw ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd')
+    .toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').slice(0, 30);
+  return t || DEFAULT_TIER;
+}
+
 // Chuẩn hóa SĐT giống hàm đăng ký trên web: bỏ ký tự lạ, 84xxxxxxxxx -> 0xxxxxxxxx. Trả '' nếu để trống.
 function normalizePhone(raw) {
   let phone = String(raw ?? '').replace(/\D/g, '');
@@ -60,7 +69,8 @@ function cleanGuest(g) {
       Avatar_url: avatar || null,
       Attendee_type: type,
       Attend_gala: gala,
-      Gala_fee: fee
+      Gala_fee: fee,
+      Guest_tier: normalizeTier(o.Guest_tier)
     }
   };
 }
@@ -74,4 +84,4 @@ function randomCode(eventId) {
   return `${codePrefix(eventId)}${hex}`;
 }
 
-module.exports = { cleanGuest, normalizePhone, codePrefix, randomCode, GALA_FEE_DEFAULT };
+module.exports = { cleanGuest, normalizeTier, DEFAULT_TIER, normalizePhone, codePrefix, randomCode, GALA_FEE_DEFAULT };

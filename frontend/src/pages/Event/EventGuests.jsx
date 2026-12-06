@@ -4,6 +4,7 @@
 // Quyền: ticket.edit (sửa thông tin), ticket.pay (Gala, thu tiền), ticket.invite (thiệp mời).
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { TIERS, DEFAULT_TIER, tierLabel, tierBadgeClass, isSpecialTier } from '../../utils/guestTier';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { avatarFallback } from '../../utils/media';
@@ -13,6 +14,7 @@ import { checkImageUrl, describeImageCheck, MIN_AVATAR_SIDE } from '../../utils/
 import GuestAddModal from './GuestAddModal';
 import { Bar, SkVal } from '../../components/Skeleton';
 import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
+import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
@@ -23,8 +25,8 @@ const GENDER_DOT = { male: 'bg-blue-500', female: 'bg-pink-500' }; // khác / ch
 const INVITE_SENDER_READY = false;
 
 const PERSON_KEYS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
-const TICKET_KEYS = ['Attendee_type', 'Attend_gala', 'Gala_fee'];
-const INLINE_KEYS = ['Fullname', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Attendee_type', 'Attend_gala', 'Gala_fee'];
+const TICKET_KEYS = ['Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee'];
+const INLINE_KEYS = ['Fullname', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee'];
 const ALL_KEYS = [...PERSON_KEYS, ...TICKET_KEYS];
 
 // Trạng thái thiệp: todo=Chưa gửi, queued=Chờ gửi, doing=Đang gửi, done=Đã gửi, error=Gửi lỗi, pending=Tạm giữ
@@ -58,15 +60,17 @@ const norm = (k, v) => {
   if (k === 'Attend_gala') return !!v;
   if (k === 'Gala_fee') return Number(v) || 0;
   if (k === 'Attendee_type' || k === 'Gender') return v || '';
+  if (k === 'Guest_tier') return v || DEFAULT_TIER;
   return text(v);
 };
 const toPayload = (k, v) => {
   if (k === 'Attend_gala') return !!v;
   if (k === 'Gala_fee') return Number(v) || 0;
   if (k === 'Attendee_type' || k === 'Gender') return v || null;
+  if (k === 'Guest_tier') return v || DEFAULT_TIER;
   return text(v);
 };
-const draftFrom = (item) => Object.fromEntries(ALL_KEYS.map(k => [k, k === 'Attend_gala' ? !!item[k] : (item[k] ?? '')]));
+const draftFrom = (item) => Object.fromEntries(ALL_KEYS.map(k => [k, k === 'Attend_gala' ? !!item[k] : k === 'Guest_tier' ? (item[k] || DEFAULT_TIER) : (item[k] ?? '')]));
 
 const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
 const fmtTime = (iso) => {
@@ -167,6 +171,7 @@ export default function EventGuests() {
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [tierFilter, setTierFilter] = useState('all');
   const [galaFilter, setGalaFilter] = useState('all');
   const [inviteFilter, setInviteFilter] = useState('all');
   const [paySort, setPaySort] = useState(null); // null | 'unpaid' | 'paid'
@@ -347,6 +352,7 @@ export default function EventGuests() {
     const q = fold(searchTerm.trim());
     return registrations.filter(r => {
       if (typeFilter !== 'all' && r.Attendee_type !== typeFilter) return false;
+      if (tierFilter !== 'all' && (r.Guest_tier || DEFAULT_TIER) !== tierFilter) return false;
       const s = payState(r);
       if (galaFilter === 'gala' && !r.Attend_gala) return false;
       if (galaFilter === 'nogala' && r.Attend_gala) return false;
@@ -360,7 +366,7 @@ export default function EventGuests() {
         .some(v => v && fold(v).includes(q))
         || (digits.length >= 3 && r.Phone && r.Phone.includes(digits));
     });
-  }, [registrations, searchTerm, typeFilter, galaFilter, inviteFilter]);
+  }, [registrations, searchTerm, typeFilter, tierFilter, galaFilter, inviteFilter]);
 
   // Array.sort ổn định: cùng nhóm thì giữ nguyên thứ tự gốc
   const sorted = useMemo(() => {
@@ -681,6 +687,7 @@ export default function EventGuests() {
           onError={(e) => { e.target.onerror = null; e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
         />
         <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full ring-2 ring-white ${GENDER_DOT[item.Gender] || 'bg-gray-400'}`}></span>
+        <TierStar tier={item.Guest_tier} />
       </span>
     );
   };
@@ -782,6 +789,10 @@ export default function EventGuests() {
                 <option value="member">Hội viên</option>
                 <option value="guest">Khách</option>
               </select>
+              <select className={ic('Guest_tier')} value={draft.Guest_tier || DEFAULT_TIER} disabled={noTicket} onChange={e => set({ Guest_tier: e.target.value })} aria-label="Hạng khách">
+                {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                {!TIERS.some(t => t.value === draft.Guest_tier) && draft.Guest_tier && <option value={draft.Guest_tier}>{tierLabel(draft.Guest_tier)}</option>}
+              </select>
               <div className="flex items-center gap-1.5">
                 <label className={`flex items-center gap-1 text-[13px] font-semibold shrink-0 rounded px-1 ${ch('Attend_gala') ? 'bg-amber-100 ring-1 ring-amber-400' : ''}`}>
                   <input type="checkbox" className="w-4 h-4" checked={!!draft.Attend_gala} disabled={noTicket} onChange={e => set({ Attend_gala: e.target.checked })} /> Gala
@@ -794,6 +805,7 @@ export default function EventGuests() {
               {item.Attendee_type
                 ? <span className={`inline-flex items-center h-7 px-3 rounded text-[12.5px] font-bold ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-200 text-gray-600'}`}>{TYPE_LABEL[item.Attendee_type]}</span>
                 : <span className="inline-flex items-center h-7 text-gray-300">-</span>}
+              {isSpecialTier(item.Guest_tier) && <span className={`inline-flex items-center h-7 px-3 rounded text-[12.5px] font-bold ${tierBadgeClass(item.Guest_tier)}`}>{tierLabel(item.Guest_tier)}</span>}
               {item.Attend_gala && <span className="font-mono text-[13px] text-gray-600 whitespace-nowrap">{fmtMoney(item.Gala_fee)}</span>}
             </div>
           )}
@@ -848,6 +860,7 @@ export default function EventGuests() {
         <div className="mt-2 flex items-start justify-between gap-2">
           <div className="flex items-start gap-3 flex-wrap">
             {item.Attendee_type && <span className="text-[13px] font-bold px-2 py-0.5 rounded bg-gray-200 text-gray-600">{TYPE_LABEL[item.Attendee_type]}</span>}
+            {isSpecialTier(item.Guest_tier) && <span className={`text-[13px] font-bold px-2 py-0.5 rounded ${tierBadgeClass(item.Guest_tier)}`}>{tierLabel(item.Guest_tier)}</span>}
             <div className="pb-5"><PayCell item={item} /></div>
             <div className="pb-5"><InviteCell item={item} /></div>
           </div>
@@ -1027,6 +1040,13 @@ export default function EventGuests() {
                       <option value="">Chưa rõ</option>
                       <option value="member">Hội viên</option>
                       <option value="guest">Khách</option>
+                    </select>
+                  </div>
+                  <div>
+                    {lbl('Hạng khách', 'Guest_tier')}
+                    <select value={form.Guest_tier || DEFAULT_TIER} disabled={disT} onChange={e => setForm({ Guest_tier: e.target.value })} className={inp('Guest_tier')}>
+                      {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                      {!TIERS.some(t => t.value === form.Guest_tier) && form.Guest_tier && <option value={form.Guest_tier}>{tierLabel(form.Guest_tier)}</option>}
                     </select>
                   </div>
                   <div>
@@ -1233,7 +1253,7 @@ export default function EventGuests() {
             <i className="ph ph-sliders-horizontal text-base"></i>
             {panelOpen ? 'Thu gọn' : 'Bộ lọc'}
             <i className={`ph ph-caret-down text-xs transition-transform ${panelOpen ? 'rotate-180' : ''}`}></i>
-            {!panelOpen && (searchTerm || typeFilter !== 'all' || galaFilter !== 'all' || inviteFilter !== 'all') && (
+            {!panelOpen && (searchTerm || typeFilter !== 'all' || tierFilter !== 'all' || galaFilter !== 'all' || inviteFilter !== 'all') && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" aria-label="Đang lọc"></span>
             )}
           </button>
@@ -1290,6 +1310,10 @@ export default function EventGuests() {
           <option value="all">Mọi tư cách</option>
           <option value="member">Hội viên</option>
           <option value="guest">Khách</option>
+        </select>
+        <select value={tierFilter} onChange={e => setTierFilter(e.target.value)} className={selectCls} aria-label="Lọc theo hạng khách">
+          <option value="all">Mọi hạng khách</option>
+          {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
         <select value={galaFilter} onChange={e => setGalaFilter(e.target.value)} className={selectCls} aria-label="Lọc theo Gala">
           <option value="all">Mọi trạng thái Gala</option>

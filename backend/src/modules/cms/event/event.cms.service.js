@@ -3,7 +3,7 @@ const supabase = require('../../../database/supabaseClient');
 const logger = require('../../../core/utils/logger');
 const ttsHelper = require('../../../core/utils/tts.helper');
 const { INVITE_ACTIONS, classifyInvite } = require('./invite.rules');
-const { cleanGuest, randomCode } = require('./guest.rules');
+const { cleanGuest, randomCode, normalizeTier } = require('./guest.rules');
 
 class EventCmsService {
 
@@ -141,6 +141,7 @@ class EventCmsService {
 
         // Thông tin vé / Gala
         Attendee_type: t.Attendee_type || null,
+        Guest_tier: t.Guest_tier || 'standard',
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
@@ -232,6 +233,7 @@ class EventCmsService {
         Registered_at: t.Registered_at,
         Checked_in_at: t.Checked_in_at,
         Attendee_type: t.Attendee_type || null,
+        Guest_tier: t.Guest_tier || 'standard',
         Attend_gala: !!t.Attend_gala,
         Gala_fee: t.Gala_fee || 0,
         Paid_at: t.Paid_at || null,
@@ -450,7 +452,7 @@ class EventCmsService {
 
     const ticketRows = rows.map(r => ({
       Ticket_id: r._code, Event_id: eventId, Participant_id: r._code, Status_ticket: 'registered',
-      Attendee_type: r.Attendee_type, Attend_gala: r.Attend_gala, Gala_fee: r.Gala_fee
+      Attendee_type: r.Attendee_type, Attend_gala: r.Attend_gala, Gala_fee: r.Gala_fee, Guest_tier: r.Guest_tier
     }));
     const { data: insertedTickets, error: tkErr } = await supabase.from('event_ticket').insert(ticketRows).select('*');
     if (tkErr) {
@@ -464,7 +466,7 @@ class EventCmsService {
       return {
         ticket_record_id: t.id, Ticket_id: t.Ticket_id, Participant_id: t.Participant_id,
         Status_ticket: t.Status_ticket, Registered_at: t.Registered_at, Checked_in_at: t.Checked_in_at,
-        Attendee_type: t.Attendee_type || null, Attend_gala: !!t.Attend_gala, Gala_fee: t.Gala_fee || 0, Paid_at: t.Paid_at || null,
+        Attendee_type: t.Attendee_type || null, Guest_tier: t.Guest_tier || 'standard', Attend_gala: !!t.Attend_gala, Gala_fee: t.Gala_fee || 0, Paid_at: t.Paid_at || null,
         Invite_status: t.Invite_status || 'todo', Invite_sent_at: t.Invite_sent_at || null,
         Invite_links: Array.isArray(t.Invite_links) ? t.Invite_links : [],
         participant_record_id: p.id || null, Fullname: p.Fullname || null, Alt_name: p.Alt_name || null, Role: p.Role || null,
@@ -533,14 +535,14 @@ class EventCmsService {
 
   /**
    * Sửa thông tin vé/Gala và ghi nhận chuyển khoản (quyền ticket.pay).
-   * body: { Attendee_type?: 'member'|'guest'|null, Attend_gala?: boolean, Gala_fee?: number, Paid?: boolean }
+   * body: { Attendee_type?: 'member'|'guest'|null, Guest_tier?: string, Attend_gala?: boolean, Gala_fee?: number, Paid?: boolean }
    * Paid=true -> Paid_at = now (giữ nguyên nếu đã có), Paid=false -> Paid_at = null.
    * Không đi Gala thì Gala_fee = 0 và Paid_at = null.
    */
   async updateTicketInfo(ticketId, body) {
     const { data: current, error: curErr } = await supabase
       .from('event_ticket')
-      .select('Ticket_id, Attendee_type, Attend_gala, Gala_fee, Paid_at')
+      .select('Ticket_id, Attendee_type, Guest_tier, Attend_gala, Gala_fee, Paid_at')
       .eq('Ticket_id', ticketId)
       .maybeSingle();
     if (curErr) throw curErr;
@@ -560,6 +562,9 @@ class EventCmsService {
       }
       patch.Attendee_type = body.Attendee_type;
     }
+
+    // Hạng khách (standard, vip...): không khóa cứng danh sách, chỉ chuẩn hóa chữ
+    if (body.Guest_tier !== undefined) patch.Guest_tier = normalizeTier(body.Guest_tier);
 
     const attendGala = body.Attend_gala !== undefined ? body.Attend_gala === true : current.Attend_gala;
     if (body.Attend_gala !== undefined) patch.Attend_gala = attendGala;
@@ -599,7 +604,7 @@ class EventCmsService {
       .from('event_ticket')
       .update(patch)
       .eq('Ticket_id', ticketId)
-      .select('Ticket_id, Attendee_type, Attend_gala, Gala_fee, Paid_at')
+      .select('Ticket_id, Attendee_type, Guest_tier, Attend_gala, Gala_fee, Paid_at')
       .single();
     if (error) throw error;
     return data;

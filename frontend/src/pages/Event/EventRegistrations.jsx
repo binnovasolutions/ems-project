@@ -7,7 +7,9 @@ import { avatarFallback } from '../../utils/media';
 import { can } from '../../utils/permissions';
 import { Bar, SkVal } from '../../components/Skeleton';
 import GuestAddModal from './GuestAddModal';
+import { TIERS, DEFAULT_TIER, tierLabel, tierBadgeClass, isSpecialTier } from '../../utils/guestTier';
 import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
+import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
@@ -80,6 +82,7 @@ export default function EventRegistrations() {
   // BỘ LỌC GALA / LOẠI VÉ + MODAL SỬA VÉ (thanh toán Gala)
   const [galaFilter, setGalaFilter] = useState('all');   // all | gala | unpaid | paid | nogala
   const [typeFilter, setTypeFilter] = useState('all');   // all | member | guest
+  const [tierFilter, setTierFilter] = useState('all');   // all | standard | vip ...
   const [ticketModal, setTicketModal] = useState({ open: false, item: null, form: null });
   const [isTicketSaving, setIsTicketSaving] = useState(false);
   const [avatarUnlocked, setAvatarUnlocked] = useState(false);   // ảnh chân dung mặc định khóa
@@ -283,6 +286,9 @@ export default function EventRegistrations() {
     if (typeFilter !== 'all') {
       result = result.filter(item => item.Attendee_type === typeFilter);
     }
+    if (tierFilter !== 'all') {
+      result = result.filter(item => (item.Guest_tier || DEFAULT_TIER) === tierFilter);
+    }
 
     if (galaFilter === 'gala') result = result.filter(item => item.Attend_gala);
     else if (galaFilter === 'unpaid') result = result.filter(item => item.Attend_gala && item.Gala_fee > 0 && !item.Paid_at);
@@ -307,14 +313,14 @@ export default function EventRegistrations() {
     }
 
     return result;
-  }, [registrations, currentTab, searchTerm, galaFilter, typeFilter]);
+  }, [registrations, currentTab, searchTerm, galaFilter, typeFilter, tierFilter]);
 
   // --- THANH TOÁN GALA / SỬA VÉ ---
   const applyTicketUpdate = (ticketId, data) =>
     setRegistrations(prev => prev.map(r => r.Ticket_id === ticketId ? { ...r, ...data } : r));
 
   const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
-  const TICKET_FIELDS = ['Attendee_type', 'Attend_gala', 'Gala_fee', 'Paid'];
+  const TICKET_FIELDS = ['Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee', 'Paid'];
 
   const onLinkCopied = (l, ok) => (ok
     ? showToast(`Đã chép ${l.label}`, 'success')
@@ -337,6 +343,7 @@ export default function EventRegistrations() {
       Invite_status: item.Invite_status || 'todo',
       // Vé / Gala
       Attendee_type: item.Attendee_type || '',
+      Guest_tier: item.Guest_tier || DEFAULT_TIER,
       Attend_gala: !!item.Attend_gala,
       Gala_fee: item.Gala_fee || 0,
       Paid: !!item.Paid_at
@@ -413,6 +420,7 @@ export default function EventRegistrations() {
         // Chỉ gửi trường đã đổi: gửi cả 4 trường sẽ đè lên thay đổi người khác vừa lưu (vd xác nhận thu tiền)
         const ticketBody = { Ticket_id: item.Ticket_id };
         if (ticketChanged.includes('Attendee_type')) ticketBody.Attendee_type = form.Attendee_type || null;
+        if (ticketChanged.includes('Guest_tier')) ticketBody.Guest_tier = form.Guest_tier || DEFAULT_TIER;
         if (ticketChanged.includes('Attend_gala')) ticketBody.Attend_gala = form.Attend_gala;
         if (ticketChanged.includes('Gala_fee')) ticketBody.Gala_fee = Number(form.Gala_fee) || 0;
         if (ticketChanged.includes('Paid')) ticketBody.Paid = form.Attend_gala ? form.Paid : false;
@@ -543,12 +551,15 @@ export default function EventRegistrations() {
     return (
       <div key={item.ticket_record_id || item.Ticket_id} className="border border-gray-200 rounded-lg p-3 bg-white">
         <div className="flex items-start gap-3">
-          <img
-            src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
-            alt="avatar"
-            className="w-11 h-11 object-cover rounded-full border border-gray-200 shrink-0"
-            onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
-          />
+          <span className="relative inline-block shrink-0">
+            <img
+              src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
+              alt="avatar"
+              className="w-11 h-11 object-cover rounded-full border border-gray-200 block"
+              onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
+            />
+            <TierStar tier={item.Guest_tier} />
+          </span>
           <div className="flex-1 min-w-0">
             <div className="font-bold text-[14px] text-gray-800 break-words leading-snug">{item.Fullname || '-'}</div>
             <span className="mt-0.5 inline-block bg-blue-50 text-[#1e3a8a] border border-blue-100 px-1.5 py-0.5 rounded text-[10.5px] font-mono font-bold tracking-wide break-all">
@@ -567,6 +578,9 @@ export default function EventRegistrations() {
             <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${item.Attendee_type === 'member' ? 'bg-blue-50 text-[#1e3a8a]' : 'bg-gray-100 text-gray-600'}`}>
               {TYPE_LABEL[item.Attendee_type]}
             </span>
+          )}
+          {isSpecialTier(item.Guest_tier) && (
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${tierBadgeClass(item.Guest_tier)}`}>{tierLabel(item.Guest_tier)}</span>
           )}
           {parseInviteLinks(item.Invite_links).length > 0 && (
             <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-green-50 text-green-700 whitespace-nowrap flex items-center gap-1">
@@ -939,13 +953,21 @@ export default function EventRegistrations() {
                   <div className={card}>
                     {cardTitle('ph-ticket', 'Vé và Gala', sectionRestore(TICKET_FIELDS))}
 
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                       <div>
                         {lbl('Tư cách', 'Attendee_type')}
                         <select value={f.Attendee_type} onChange={e => onTicketTypeChange(e.target.value)} className={inp('Attendee_type')}>
                           <option value="">— Chưa xác định —</option>
                           <option value="member">Hội viên</option>
                           <option value="guest">Khách</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        {lbl('Hạng khách', 'Guest_tier')}
+                        <select value={f.Guest_tier} onChange={e => setTicketForm({ Guest_tier: e.target.value })} className={inp('Guest_tier')}>
+                          {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                          {!TIERS.some(t => t.value === f.Guest_tier) && <option value={f.Guest_tier}>{tierLabel(f.Guest_tier)}</option>}
                         </select>
                       </div>
 
@@ -1078,7 +1100,7 @@ export default function EventRegistrations() {
               <i className="ph ph-sliders-horizontal text-base"></i>
               {panelOpen ? 'Thu gọn' : 'Công cụ'}
               <i className={`ph ph-caret-down text-xs transition-transform ${panelOpen ? 'rotate-180' : ''}`}></i>
-              {!panelOpen && (typeFilter !== 'all' || galaFilter !== 'all') && (
+              {!panelOpen && (typeFilter !== 'all' || tierFilter !== 'all' || galaFilter !== 'all') && (
                 <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" aria-label="Đang lọc"></span>
               )}
             </button>
@@ -1293,6 +1315,15 @@ export default function EventRegistrations() {
             <option value="guest">Khách</option>
           </select>
           <select
+            value={tierFilter}
+            onChange={(e) => setTierFilter(e.target.value)}
+            className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
+            title="Lọc theo hạng khách"
+          >
+            <option value="all">Mọi hạng khách</option>
+            {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+          <select
             value={galaFilter}
             onChange={(e) => setGalaFilter(e.target.value)}
             className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
@@ -1428,12 +1459,15 @@ export default function EventRegistrations() {
                           
                           <td className="py-2 px-4">
                             <div className="flex items-center gap-3">
-                              <img
-                                src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
-                                alt="avatar"
-                                className="w-8 h-8 object-cover rounded-full border border-gray-200 shadow-sm shrink-0"
-                                onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
-                              />
+                              <span className="relative inline-block shrink-0">
+                                <img
+                                  src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
+                                  alt="avatar"
+                                  className="w-8 h-8 object-cover rounded-full border border-gray-200 shadow-sm block"
+                                  onError={(e) => { e.target.src = avatarFallback(item.Fullname, 'ff0000'); }}
+                                />
+                                <TierStar tier={item.Guest_tier} />
+                              </span>
                               <div className="flex-1 truncate">
                                 <div className="flex items-center gap-2">
                                   <span className="font-bold text-gray-800 text-[13px] tracking-tight truncate">{item.Fullname || '-'}</span>
@@ -1499,6 +1533,9 @@ export default function EventRegistrations() {
                               </span>
                             ) : (
                               <span className="text-gray-300">—</span>
+                            )}
+                            {isSpecialTier(item.Guest_tier) && (
+                              <span className={`inline-block ml-1 text-[11px] font-bold px-2 py-0.5 rounded whitespace-nowrap ${tierBadgeClass(item.Guest_tier)}`}>{tierLabel(item.Guest_tier)}</span>
                             )}
                           </td>
 
