@@ -3,6 +3,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { apiService } from '../services/api.service';
 import { ENDPOINTS } from '../constants/api';
 import { isVideoUrl } from '../utils/media';
+import { smartCompress, isEditableImage, maxSideForFolder } from '../utils/imageTools';
+import ImageCropper from './ImageCropper';
+
+const fmtSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+// Dòng báo kết quả nén ở màn hình xem trước
+const describeResult = (original, res) => {
+  if (res.kept) return `Giữ nguyên file gốc (${fmtSize(original.size)})`;
+  return `Đã nén ${res.width} × ${res.height} px · ${fmtSize(res.file.size)} (gốc ${fmtSize(original.size)})`;
+};
 
 // Danh sách thư mục mặc định cố định hệ thống
 // 'event' đứng đầu vì mọi thứ mở Media Library từ trang Sự kiện (banner/background) mặc định vào đây.
@@ -37,59 +47,6 @@ const generateDateSuffix = () => {
   return `${pad(d.getDate())}${pad(d.getMonth()+1)}${d.getFullYear()}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 };
 
-const compressImage = (file, maxSize = 1280) => {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.src = objectUrl;
-    
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      let { width, height } = img;
-      
-      if (width > maxSize || height > maxSize) {
-        if (width > height) {
-          height = Math.round((height * maxSize) / width);
-          width = maxSize;
-        } else {
-          width = Math.round((width * maxSize) / height);
-          height = maxSize;
-        }
-      }
-      
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      
-      if (!ctx) {
-        resolve(file); 
-        return;
-      }
-      
-      ctx.drawImage(img, 0, 0, width, height);
-      
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            blob.name = file.name;
-            resolve(blob);
-          } else {
-            resolve(file);
-          }
-        },
-        "image/jpeg",
-        0.8 
-      );
-    };
-
-    img.onerror = (err) => {
-      URL.revokeObjectURL(objectUrl);
-      reject(err);
-    };
-  });
-};
-
 const MediaSkeleton = () => (
   // Responsive grid: 2 cột trên mobile, 3 cột tablet, 4 cột desktop
   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4 animate-fade-in">
@@ -105,10 +62,14 @@ const MediaSkeleton = () => (
   </div>
 );
 
-export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
+export default function MediaLibraryModal({ isOpen, onClose, onSelectImage, options }) {
+  const opts = options || {};
   const [selectedFolder, setSelectedFolder] = useState(null);
   const [mediaList, setMediaList] = useState([]);
   const [mediaCache, setMediaCache] = useState({}); 
+  // Dung lượng từng tệp (byte), đọc từ máy chủ lưu trữ bằng yêu cầu HEAD; -1 = không đọc được (không hiện)
+  const [fileSizes, setFileSizes] = useState({});
+  const sizeAsked = useRef(new Set());
   const [searchTerm, setSearchTerm] = useState('');
   
   const [loadingMedia, setLoadingMedia] = useState(false);
@@ -119,7 +80,13 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewType, setPreviewType] = useState(null); 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [customFileName, setCustomFileName] = useState(''); 
+  const [customFileName, setCustomFileName] = useState('');
+
+  // Ảnh gốc (chưa nén) để cắt lại từ gốc, không nén hai lần; previewInfo = dòng báo kết quả nén
+  const [originalFile, setOriginalFile] = useState(null);
+  const [originalUrl, setOriginalUrl] = useState('');
+  const [showCrop, setShowCrop] = useState(false);
+  const [previewInfo, setPreviewInfo] = useState('');
 
   const [externalLink, setExternalLink] = useState('');
   const [isCheckingLink, setIsCheckingLink] = useState(false);
@@ -139,8 +106,36 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
   }, [previewUrl]);
 
   useEffect(() => {
+    return () => { if (originalUrl) URL.revokeObjectURL(originalUrl); };
+  }, [originalUrl]);
+
+  // Đọc dung lượng các tệp đang hiển thị (5 yêu cầu song song, mỗi tệp chỉ hỏi một lần)
+  useEffect(() => {
+    const queue = mediaList.map(i => i.File_url).filter(u => u && !sizeAsked.current.has(u));
+    if (!queue.length) return undefined;
+    let alive = true;
+    const worker = async () => {
+      while (alive && queue.length) {
+        const u = queue.shift();
+        sizeAsked.current.add(u);
+        let bytes = -1;
+        try {
+          const r = await fetch(u, { method: 'HEAD' });
+          const len = Number(r.headers.get('content-length'));
+          if (r.ok && len > 0) bytes = len;
+        } catch {
+          // bị chặn CORS hoặc lỗi mạng: bỏ qua, không hiện dung lượng
+        }
+        setFileSizes(prev => ({ ...prev, [u]: bytes }));
+      }
+    };
+    for (let k = 0; k < 5; k++) worker();
+    return () => { alive = false; };
+  }, [mediaList]);
+
+  useEffect(() => {
     if (isOpen) {
-      const initialFolder = DEFAULT_FOLDERS[0];
+      const initialFolder = DEFAULT_FOLDERS.includes(opts.folder) ? opts.folder : DEFAULT_FOLDERS[0];
       setSelectedFolder(initialFolder);
       setMediaList([]);
       setSearchTerm('');
@@ -214,23 +209,28 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
     setIsProcessing(true);
 
     try {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
       if (isImage) {
-        // Luồng xử lý Ảnh: Nén
-        const compressedBlob = await compressImage(file, 1280);
-        if (previewUrl && previewUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previewUrl);
-        }
-        setPreviewFile(compressedBlob);
-        setPreviewUrl(URL.createObjectURL(compressedBlob));
+        // Luồng xử lý Ảnh: nén tự động (GIF/SVG giữ nguyên, PNG trong suốt giữ PNG); giữ ảnh gốc để còn cắt lại
+        const res = await smartCompress(file, { maxSide: maxSideForFolder(selectedFolder) });
+        setOriginalFile(isEditableImage(file) ? file : null);
+        setOriginalUrl(isEditableImage(file) ? URL.createObjectURL(file) : '');
+        setPreviewFile(res.file);
+        setPreviewUrl(URL.createObjectURL(res.file));
+        setPreviewInfo(describeResult(file, res));
+        // Chọn ảnh cho một ô cụ thể (vd. ảnh chân dung): vào thẳng khung cắt, khỏi bấm "Điều chỉnh"
+        if (opts.autoCrop && isEditableImage(file)) setShowCrop(true);
       } else {
         // Luồng xử lý Audio: Giữ nguyên file gốc
-        if (previewUrl && previewUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previewUrl);
-        }
+        setOriginalFile(null);
+        setOriginalUrl('');
+        setPreviewInfo('');
         setPreviewFile(file);
         setPreviewUrl(URL.createObjectURL(file));
       }
-      
+
       setPreviewType('file');
       setCustomFileName(file.name); 
     } catch (error) {
@@ -276,8 +276,30 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
     setPreviewFile(null);
     setPreviewUrl('');
     setPreviewType(null);
-    setExternalLink(''); 
+    setExternalLink('');
     setCustomFileName('');
+    setOriginalFile(null);
+    setOriginalUrl('');
+    setShowCrop(false);
+    setPreviewInfo('');
+  };
+
+  // Áp dụng vùng cắt: cắt từ ảnh GỐC rồi nén lại, thay cho bản xem trước hiện tại
+  const applyCrop = async (crop) => {
+    if (!originalFile) return;
+    setShowCrop(false);
+    setIsProcessing(true);
+    try {
+      const res = await smartCompress(originalFile, { crop, maxSide: maxSideForFolder(selectedFolder) });
+      if (previewUrl && previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+      setPreviewFile(res.file);
+      setPreviewUrl(URL.createObjectURL(res.file));
+      setPreviewInfo(`Đã cắt · ${res.width} × ${res.height} px · ${fmtSize(res.file.size)} (gốc ${fmtSize(originalFile.size)})`);
+    } catch {
+      showModalToast('Không cắt được ảnh này!', 'error');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const confirmUpload = async () => {
@@ -290,7 +312,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
     }
 
     setIsProcessing(true);
-    
+    let savedUrl = '';
+
     try {
       if (previewType === 'file') {
         const fileType = previewFile.type || "image/jpeg";
@@ -329,6 +352,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
 
         const isDbSuccess = resDb?.status === 'success' || resDb?.success || resDb?.data?.status === 'success';
         if (!isDbSuccess) throw new Error("File đã lên R2 nhưng lỗi lưu vào Database.");
+        savedUrl = payloadUrl.fileUrl;
 
       } else if (previewType === 'link') {
         const resDb = await apiService.post(ENDPOINTS.ACTION_MEDIA, {
@@ -341,11 +365,19 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
 
         const isDbSuccess = resDb?.status === 'success' || resDb?.success || resDb?.data?.status === 'success';
         if (!isDbSuccess) throw new Error("Lỗi lưu dữ liệu vào Database.");
+        savedUrl = previewUrl;
+      }
+
+      // Mở thư viện để chọn ảnh cho một ô nào đó: tải lên xong thì chọn luôn ảnh vừa tải, khỏi bấm chọn lần nữa
+      if (opts.autoSelectUploaded && savedUrl) {
+        cancelPreview();
+        onSelectImage(savedUrl);
+        return;
       }
 
       showModalToast("Lưu tệp hoàn tất!", "success");
       cancelPreview();
-      fetchMediaData(selectedFolder, true); 
+      fetchMediaData(selectedFolder, true);
 
     } catch (err) {
       showModalToast(err.message || "Đã xảy ra lỗi khi lưu tệp!", "error");
@@ -395,9 +427,19 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-2 sm:p-4 animate-fade-in">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl h-[95vh] sm:h-[85vh] flex flex-col overflow-hidden relative">
-        
+
+        {showCrop && originalUrl && (
+          <ImageCropper
+            src={originalUrl}
+            defaultRatio={selectedFolder === 'avatar' ? '1:1' : 'orig'}
+            maxSide={maxSideForFolder(selectedFolder)}
+            onCancel={() => setShowCrop(false)}
+            onApply={applyCrop}
+          />
+        )}
+
         {modalToast.show && (
           <div className={`fixed bottom-10 right-1/2 translate-x-1/2 sm:translate-x-0 sm:right-10 text-white px-5 py-3 rounded-xl shadow-2xl z-[60] transition-all font-bold flex items-center gap-2.5 w-max max-w-[90vw] ${
             modalToast.type === 'error' ? 'bg-red-600' : 'bg-green-600'
@@ -516,7 +558,7 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                   <span className="text-gray-300 font-bold hidden md:block">|</span>
 
                   {/* Nút upload file ĐÃ SỬA ACCEPT */}
-                  <input type="file" accept="image/*, audio/mpeg, audio/wav, audio/mp3" className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
+                  <input type="file" accept={opts.imageOnly ? 'image/*' : 'image/*, audio/mpeg, audio/wav, audio/mp3'} className="hidden" ref={fileInputRef} onChange={handleFileSelect} />
                   <button 
                     type="button"
                     onClick={() => fileInputRef.current.click()}
@@ -549,6 +591,21 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                       <div className="w-full aspect-video bg-gray-100 rounded-lg overflow-hidden border border-gray-200 mb-4 flex items-center justify-center relative">
                         <div className="absolute inset-0 bg-cover bg-center blur-xl opacity-50 scale-125" style={{ backgroundImage: `url(${previewUrl})` }}></div>
                         <img src={previewUrl} alt="Preview" className="w-full h-full object-contain relative z-10" />
+                      </div>
+                    )}
+
+                    {(previewInfo || originalFile) && (
+                      <div className="w-full -mt-1 mb-4 flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-gray-500 min-w-0">{previewInfo}</span>
+                        {originalFile && (
+                          <button
+                            type="button"
+                            onClick={() => setShowCrop(true)}
+                            className="shrink-0 px-3 py-1.5 rounded-lg text-[13px] font-bold border border-[#1e3a8a] text-[#1e3a8a] hover:bg-blue-50 transition flex items-center gap-1.5"
+                          >
+                            <i className="ph ph-crop text-base"></i> Điều chỉnh
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -598,7 +655,13 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
                     <div 
                       key={item.id} 
                       className="group relative border border-gray-200 rounded-lg overflow-hidden bg-white transition cursor-pointer hover:border-[#1e3a8a] hover:shadow-md"
-                      onClick={() => onSelectImage(item.File_url)}
+                      onClick={() => {
+                        if (opts.imageOnly && (isAudioFile(item.File_url) || isVideoUrl(item.File_url))) {
+                          showModalToast('Ô này chỉ nhận ảnh, hãy chọn một tệp ảnh.', 'error');
+                          return;
+                        }
+                        onSelectImage(item.File_url);
+                      }}
                     >
                       {/* KHỐI HIỂN THỊ HÌNH ẢNH HOẶC ICON AUDIO */}
                       <div className="aspect-video w-full bg-gray-100 flex items-center justify-center overflow-hidden relative">
@@ -642,7 +705,12 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage }) {
 
                       <div className="p-2 border-t relative z-20 bg-white">
                         <p className="text-xs font-semibold text-gray-700 truncate" title={item.File_name}>{item.File_name}</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">{new Date(item.Created_at).toLocaleDateString('vi-VN')}</p>
+                        <p className="text-[10px] text-gray-400 mt-0.5">
+                          {fileSizes[item.File_url] > 0 && (
+                            <span className="font-semibold text-gray-500">{fmtSize(fileSizes[item.File_url])} · </span>
+                          )}
+                          {new Date(item.Created_at).toLocaleDateString('vi-VN')}
+                        </p>
                       </div>
 
                       <div className="absolute inset-0 bg-[#1e3a8a]/10 opacity-0 group-hover:opacity-100 transition-opacity flex justify-center items-center z-20 pointer-events-none hidden md:flex">

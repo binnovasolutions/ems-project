@@ -9,11 +9,18 @@ const MediaContext = createContext(null);
 export const MediaProvider = ({ children }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [onSelectCallback, setOnSelectCallback] = useState(null);
+  const [options, setOptions] = useState({});
 
-  // Hàm tiện ích gọi mở thư viện ảnh từ bất kỳ trang nào
-  const openMedia = (callback) => {
+  // Hàm tiện ích gọi mở thư viện ảnh từ bất kỳ trang nào.
+  // options (tuỳ chọn):
+  //   folder: thư mục mở sẵn (mặc định 'event'), ví dụ 'avatar'
+  //   imageOnly: true = chỉ cho chọn ảnh (không chọn được audio/video)
+  //   autoSelectUploaded: true = tải ảnh lên xong thì chọn luôn ảnh đó và đóng thư viện (khỏi phải bấm chọn lần nữa)
+  //   autoCrop: true = chọn ảnh xong mở thẳng khung "Điều chỉnh ảnh" (thư mục avatar thì mặc định cắt vuông)
+  const openMedia = (callback, opts = {}) => {
     if (typeof callback === 'function') {
       setOnSelectCallback(() => callback);
+      setOptions(opts || {});
       setIsOpen(true);
     } else {
       console.error("useMediaLibrary: openMedia yêu cầu một hàm callback xử lý dữ liệu trả về.");
@@ -35,14 +42,15 @@ export const MediaProvider = ({ children }) => {
   };
 
   return (
-    <MediaContext.Provider value={{ openMedia, closeMedia }}>
+    <MediaContext.Provider value={{ openMedia, closeMedia, isOpen }}>
       {children}
-      
+
       {/* Khai báo Modal nằm tập trung tại tầng Provider */}
-      <MediaLibraryModal 
-        isOpen={isOpen} 
-        onClose={closeMedia} 
+      <MediaLibraryModal
+        isOpen={isOpen}
+        onClose={closeMedia}
         onSelectImage={handleSelectImage}
+        options={options}
       />
     </MediaContext.Provider>
   );

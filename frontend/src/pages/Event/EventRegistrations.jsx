@@ -11,6 +11,7 @@ import { TIERS, DEFAULT_TIER, tierLabel, tierBadgeClass, isSpecialTier } from '.
 import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
 import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
+import { useMediaLibrary } from '../../contexts/MediaContext';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const AVAILABLE_GATES = [
@@ -87,6 +88,8 @@ export default function EventRegistrations() {
   const [isTicketSaving, setIsTicketSaving] = useState(false);
   const [avatarUnlocked, setAvatarUnlocked] = useState(false);   // ảnh chân dung mặc định khóa
   const [avatarConfirmOpen, setAvatarConfirmOpen] = useState(false);
+  const [avatarPickMode, setAvatarPickMode] = useState(false); // hộp xác nhận đang hỏi để mở Thư viện Media (true) hay chỉ mở khóa ô link (false)
+  const { openMedia } = useMediaLibrary(); // chọn / tải ảnh chân dung từ Thư viện Media (lead, admin)
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Chỉ dùng trên điện thoại (dưới md): công cụ + số liệu + bộ lọc mặc định thu gọn, bấm "Công cụ" để mở
@@ -378,6 +381,18 @@ export default function EventRegistrations() {
 
   const setTicketForm = (patch) =>
     setTicketModal(prev => ({ ...prev, form: { ...prev.form, ...patch } }));
+
+  // Mở Thư viện Media (thư mục avatar); chọn xong link tự điền vào ô và mở khóa
+  const openAvatarLibrary = () => openMedia(
+    (url) => { setTicketForm({ Avatar_url: url }); setAvatarUnlocked(true); },
+    { folder: 'avatar', imageOnly: true, autoSelectUploaded: true, autoCrop: true }
+  );
+  const pickAvatar = () => {
+    // Chưa có ảnh (hoặc đã mở khóa) thì mở thẳng thư viện, không hỏi lại
+    if (avatarUnlocked || !String(ticketModal.form?.Avatar_url || '').trim()) { openAvatarLibrary(); return; }
+    setAvatarPickMode(true);
+    setAvatarConfirmOpen(true);
+  };
 
   // Số tiền do người sửa tự nhập, không tự gợi ý (mỗi vé có thể khác giá)
   const onTicketTypeChange = (type) => setTicketForm({ Attendee_type: type });
@@ -933,7 +948,7 @@ export default function EventRegistrations() {
                           />
                           <button
                             type="button"
-                            onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : setAvatarConfirmOpen(true))}
+                            onClick={() => (avatarUnlocked ? setAvatarUnlocked(false) : (setAvatarPickMode(false), setAvatarConfirmOpen(true)))}
                             className={`shrink-0 w-[38px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                               avatarUnlocked ? 'bg-amber-50 border-amber-400 text-amber-600 hover:bg-amber-100' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50'
                             }`}
@@ -941,6 +956,17 @@ export default function EventRegistrations() {
                           >
                             <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
                           </button>
+                          {can('media.manage') && (
+                            <button
+                              type="button"
+                              onClick={pickAvatar}
+                              className="shrink-0 w-[38px] rounded-lg border bg-[#1e3a8a] border-[#1e3a8a] text-white hover:bg-[#172554] flex items-center justify-center cursor-pointer transition-colors"
+                              title="Tải ảnh lên / chọn ảnh từ Thư viện Media"
+                              aria-label="Chọn ảnh từ Thư viện Media hoặc tải ảnh lên"
+                            >
+                              <i className="ph ph-upload-simple text-lg"></i>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1057,15 +1083,17 @@ export default function EventRegistrations() {
                   <div>
                     <h4 className="text-base font-bold text-gray-800 m-0">Chỉnh sửa ảnh chân dung?</h4>
                     <p className="text-sm text-gray-600 m-0 mt-1 leading-relaxed">
-                      Ảnh do người đăng ký tự gửi, bạn có muốn thay đổi link ảnh khác?
+                      {avatarPickMode
+                        ? 'Ảnh do người đăng ký tự gửi. Bạn xác nhận muốn thay bằng ảnh chọn hoặc tải lên từ Thư viện Media?'
+                        : 'Ảnh do người đăng ký tự gửi, bạn có muốn thay đổi link ảnh khác?'}
                     </p>
                   </div>
                 </div>
                 <div className="flex justify-end gap-2 mt-5">
                   <button type="button" onClick={() => setAvatarConfirmOpen(false)}
                     className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">Hủy</button>
-                  <button type="button" onClick={() => { setAvatarUnlocked(true); setAvatarConfirmOpen(false); }}
-                    className="px-4 py-2 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] cursor-pointer">Mở khóa</button>
+                  <button type="button" onClick={() => { setAvatarConfirmOpen(false); if (avatarPickMode) openAvatarLibrary(); else setAvatarUnlocked(true); }}
+                    className="px-4 py-2 rounded-lg text-sm font-bold bg-[#1e3a8a] text-white hover:bg-[#172554] cursor-pointer">{avatarPickMode ? 'Chọn ảnh khác' : 'Mở khóa'}</button>
                 </div>
               </div>
             </div>

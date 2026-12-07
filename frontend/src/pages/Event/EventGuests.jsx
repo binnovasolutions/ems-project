@@ -16,6 +16,7 @@ import { Bar, SkVal } from '../../components/Skeleton';
 import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
 import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
+import { useMediaLibrary } from '../../contexts/MediaContext';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
@@ -200,6 +201,7 @@ export default function EventGuests() {
   }, [actOpen]);
   const [viewImage, setViewImage] = useState(null); // { url, name }
   const [confirmBox, setConfirmBox] = useState(null); // { title, message, confirmLabel, tone, onConfirm }
+  const { openMedia, isOpen: mediaOpen } = useMediaLibrary(); // chọn / tải ảnh chân dung từ Thư viện Media (lead, admin)
   const { showToast, track, clearLoading, toastNode } = useToast();
 
   // Khóa thao tác ghi: mọi lệnh ghi (lưu, thu tiền, thiệp, xóa) đi qua beginSave / endSave.
@@ -895,7 +897,7 @@ export default function EventGuests() {
   };
   useEffect(() => {
     if (!modalOpen) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape' && !confirmBox && !viewImage) requestCloseModal(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !confirmBox && !viewImage && !mediaOpen) requestCloseModal(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
@@ -947,6 +949,22 @@ export default function EventGuests() {
       tone: 'primary',
       onConfirm: () => setAvatarUnlocked(true)
     });
+    // Mở Thư viện Media (thư mục avatar) để chọn ảnh có sẵn hoặc tải ảnh mới; chọn xong link tự điền vào ô và mở khóa
+    const pickAvatar = () => {
+      const open = () => openMedia(
+        (url) => { setForm({ Avatar_url: url }); setAvatarUnlocked(true); },
+        { folder: 'avatar', imageOnly: true, autoSelectUploaded: true, autoCrop: true }
+      );
+      // Chưa có ảnh (hoặc đã mở khóa) thì mở thẳng thư viện, không hỏi lại
+      if (avatarUnlocked || !String(form.Avatar_url || '').trim()) { open(); return; }
+      setConfirmBox({
+        title: 'Thay ảnh chân dung?',
+        message: 'Ảnh do người đăng ký tự gửi. Bạn xác nhận muốn thay bằng ảnh chọn hoặc tải lên từ Thư viện Media?',
+        confirmLabel: 'Chọn ảnh khác',
+        tone: 'primary',
+        onConfirm: open
+      });
+    };
     const previewSrc = form.Avatar_url || avatarFallback(form.Fullname, 'ff0000');
 
     return (
@@ -1025,6 +1043,18 @@ export default function EventGuests() {
                     >
                       <i className={`ph text-base ${avatarUnlocked ? 'ph-lock-simple-open' : 'ph-lock-simple'}`}></i>
                     </button>
+                    {can('media.manage') && (
+                      <button
+                        type="button"
+                        disabled={dis}
+                        onClick={pickAvatar}
+                        className="shrink-0 w-[38px] rounded-lg border bg-[#1e3a8a] border-[#1e3a8a] text-white hover:bg-[#172554] flex items-center justify-center transition-colors disabled:opacity-40"
+                        title="Tải ảnh lên / chọn ảnh từ Thư viện Media"
+                        aria-label="Chọn ảnh từ Thư viện Media hoặc tải ảnh lên"
+                      >
+                        <i className="ph ph-upload-simple text-lg"></i>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
