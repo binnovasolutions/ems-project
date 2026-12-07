@@ -95,6 +95,10 @@ const payState = (r) => {
   if (!r.Gala_fee) return 'free';
   return r.Paid_at ? 'paid' : 'unpaid';
 };
+// Thứ tự khi bấm tiêu đề cột Thiệp mời: đã gửi (mới nhất trước) → đang gửi → chờ gửi → lỗi → tạm giữ → chưa gửi
+const INVITE_RANK = { done: 0, doing: 1, queued: 2, error: 3, pending: 4, todo: 5 };
+const byInvite = (a, b) => (INVITE_RANK[a.Invite_status || 'todo'] ?? 6) - (INVITE_RANK[b.Invite_status || 'todo'] ?? 6)
+  || (a.Invite_status === 'done' ? new Date(b.Invite_sent_at || 0) - new Date(a.Invite_sent_at || 0) : 0);
 // Thứ tự khi bấm tiêu đề cột Thanh toán (null = giữ nguyên thứ tự máy chủ trả về: đăng ký mới nhất trước)
 const PAY_RANK = {
   unpaid: { unpaid: 0, paid: 1, free: 2, none: 3 },
@@ -179,6 +183,7 @@ export default function EventGuests() {
   const [galaFilter, setGalaFilter] = useState('all');
   const [inviteFilter, setInviteFilter] = useState('all');
   const [paySort, setPaySort] = useState(null); // null | 'unpaid' | 'paid'
+  const [inviteSort, setInviteSort] = useState(false); // true: thiệp gửi gần nhất lên trước
 
   const [editingId, setEditingId] = useState(null);
   // Chỉ dùng trên điện thoại (dưới md): số liệu + nút + bộ lọc mặc định thu gọn cho đỡ tốn chỗ, bấm "Bộ lọc" để mở
@@ -375,12 +380,15 @@ export default function EventGuests() {
 
   // Array.sort ổn định: cùng nhóm thì giữ nguyên thứ tự gốc
   const sorted = useMemo(() => {
+    if (inviteSort) return [...filtered].sort(byInvite);
     if (!paySort) return filtered;
     const rank = PAY_RANK[paySort];
     return [...filtered].sort((a, b) => rank[payState(a)] - rank[payState(b)]);
-  }, [filtered, paySort]);
+  }, [filtered, paySort, inviteSort]);
 
-  const cyclePaySort = () => setPaySort(s => (s === null ? 'unpaid' : s === 'unpaid' ? 'paid' : null));
+  // Mỗi lúc chỉ xếp theo một cột
+  const cyclePaySort = () => { setInviteSort(false); setPaySort(s => (s === null ? 'unpaid' : s === 'unpaid' ? 'paid' : null)); };
+  const toggleInviteSort = () => { setPaySort(null); setInviteSort(v => !v); };
   const paySortHint = paySort === null
     ? 'Bấm để xếp: chưa thanh toán lên trước'
     : paySort === 'unpaid' ? 'Đang xếp: chưa thanh toán trước. Bấm để xếp đã thanh toán trước' : 'Đang xếp: đã thanh toán trước. Bấm để về thứ tự gốc';
@@ -1341,16 +1349,16 @@ export default function EventGuests() {
           />
         </div>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className={selectCls} aria-label="Lọc theo tư cách">
-          <option value="all">Mọi tư cách</option>
+          <option value="all">Tư cách</option>
           <option value="member">Hội viên</option>
           <option value="guest">Khách</option>
         </select>
         <select value={tierFilter} onChange={e => setTierFilter(e.target.value)} className={selectCls} aria-label="Lọc theo hạng khách">
-          <option value="all">Mọi hạng khách</option>
+          <option value="all">Hạng khách</option>
           {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
         <select value={galaFilter} onChange={e => setGalaFilter(e.target.value)} className={selectCls} aria-label="Lọc theo Gala">
-          <option value="all">Mọi trạng thái Gala</option>
+          <option value="all">Trạng thái Gala</option>
           <option value="gala">Dự Gala</option>
           <option value="unpaid">Chưa thanh toán</option>
           <option value="paid">Đã thanh toán</option>
@@ -1358,7 +1366,7 @@ export default function EventGuests() {
           <option value="nogala">Không dự Gala</option>
         </select>
         <select value={inviteFilter} onChange={e => setInviteFilter(e.target.value)} className={selectCls} aria-label="Lọc theo thiệp mời">
-          <option value="all">Mọi trạng thái thiệp</option>
+          <option value="all">Trạng thái thiệp</option>
           {Object.entries(INVITE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         </div>
@@ -1443,7 +1451,12 @@ export default function EventGuests() {
                   <i className={`ph text-sm ${paySort === 'unpaid' ? 'ph-sort-descending' : paySort === 'paid' ? 'ph-sort-ascending' : 'ph-arrows-down-up opacity-60'}`}></i>
                 </button>
               </th>
-              <th className="py-2.5 px-2 font-bold text-center">Thiệp mời</th>
+              <th className="py-2.5 px-2 font-bold text-center">
+                <button type="button" onClick={toggleInviteSort} aria-pressed={inviteSort} title={inviteSort ? 'Đang xếp: thiệp gửi gần nhất trước. Bấm để về thứ tự gốc' : 'Bấm để xếp: thiệp gửi gần nhất lên trước'} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto hover:text-[#172554] ${inviteSort ? 'text-[#172554]' : ''}`}>
+                  Thiệp mời
+                  <i className={`ph text-sm ${inviteSort ? 'ph-sort-descending' : 'ph-arrows-down-up opacity-60'}`}></i>
+                </button>
+              </th>
               <th className="py-2.5 px-2" />
             </tr>
           </thead>

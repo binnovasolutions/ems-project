@@ -1340,7 +1340,7 @@ export default function EventRegistrations() {
             className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
             title="Lọc theo tư cách"
           >
-            <option value="all">Mọi tư cách</option>
+            <option value="all">Tư cách</option>
             <option value="member">Hội viên</option>
             <option value="guest">Khách</option>
           </select>
@@ -1350,7 +1350,7 @@ export default function EventRegistrations() {
             className="px-2 py-1.5 border border-gray-300 rounded text-xs font-semibold bg-white focus:outline-none focus:border-[#1e3a8a]"
             title="Lọc theo hạng khách"
           >
-            <option value="all">Mọi hạng khách</option>
+            <option value="all">Hạng khách</option>
             {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
           <select
