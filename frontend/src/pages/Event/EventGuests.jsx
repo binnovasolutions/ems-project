@@ -1446,13 +1446,13 @@ export default function EventGuests() {
               <th className="py-2.5 px-2 font-bold">Chức danh / đơn vị</th>
               <th className="py-2.5 px-2 font-bold">Tư cách / Gala</th>
               <th className="py-2.5 px-2 font-bold text-center">
-                <button type="button" onClick={cyclePaySort} title={paySortHint} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto hover:text-[#172554] ${paySort ? 'text-[#172554]' : ''}`}>
+                <button type="button" onClick={cyclePaySort} title={paySortHint} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto -my-1 px-2 py-1 rounded-md whitespace-nowrap cursor-pointer transition duration-150 hover:bg-blue-200/70 hover:text-[#172554] hover:shadow-sm active:scale-95 [&>i]:transition-transform hover:[&>i]:scale-125 hover:[&>i]:opacity-100 ${paySort ? 'bg-blue-100 text-[#172554]' : ''}`}>
                   Thanh toán
                   <i className={`ph text-sm ${paySort === 'unpaid' ? 'ph-sort-descending' : paySort === 'paid' ? 'ph-sort-ascending' : 'ph-arrows-down-up opacity-60'}`}></i>
                 </button>
               </th>
               <th className="py-2.5 px-2 font-bold text-center">
-                <button type="button" onClick={toggleInviteSort} aria-pressed={inviteSort} title={inviteSort ? 'Đang xếp: thiệp gửi gần nhất trước. Bấm để về thứ tự gốc' : 'Bấm để xếp: thiệp gửi gần nhất lên trước'} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto hover:text-[#172554] ${inviteSort ? 'text-[#172554]' : ''}`}>
+                <button type="button" onClick={toggleInviteSort} aria-pressed={inviteSort} title={inviteSort ? 'Đang xếp: thiệp gửi gần nhất trước. Bấm để về thứ tự gốc' : 'Bấm để xếp: thiệp gửi gần nhất lên trước'} className={`uppercase tracking-wider font-bold flex items-center justify-center gap-1 mx-auto -my-1 px-2 py-1 rounded-md whitespace-nowrap cursor-pointer transition duration-150 hover:bg-blue-200/70 hover:text-[#172554] hover:shadow-sm active:scale-95 [&>i]:transition-transform hover:[&>i]:scale-125 hover:[&>i]:opacity-100 ${inviteSort ? 'bg-blue-100 text-[#172554]' : ''}`}>
                   Thiệp mời
                   <i className={`ph text-sm ${inviteSort ? 'ph-sort-descending' : 'ph-arrows-down-up opacity-60'}`}></i>
                 </button>
