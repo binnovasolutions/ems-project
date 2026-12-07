@@ -3,7 +3,7 @@ const supabase = require('../../../database/supabaseClient');
 const logger = require('../../../core/utils/logger');
 const ttsHelper = require('../../../core/utils/tts.helper');
 const { INVITE_ACTIONS, classifyInvite } = require('./invite.rules');
-const { cleanGuest, randomCode, normalizeTier } = require('./guest.rules');
+const { cleanGuest, randomCode, normalizeTier, cleanHonorific, HONORIFIC_MAX } = require('./guest.rules');
 
 class EventCmsService {
 
@@ -157,7 +157,7 @@ class EventCmsService {
         Keyword: p.Keyword || null,
         Company: p.Company || null,
         Position: p.Position || null,
-        Gender: p.Gender || null,
+        Gender: p.Gender || null, Honorific: p.Honorific || null,
 
         Phone: p.Phone || null,
         Email: p.Email || null,
@@ -185,6 +185,7 @@ class EventCmsService {
         Email: r.Email || null,
         Avatar_url: r.Avatar_url || null,
         Gender: r.Gender || null,
+        Honorific: r.Gender ? null : cleanHonorific(r.Honorific),
         Role: r.Role || null,
         Company: r.Company || null,
         Position: r.Position || null,
@@ -248,7 +249,7 @@ class EventCmsService {
         Keyword: p.Keyword || null,
         Company: p.Company || null,
         Position: p.Position || null,
-        Gender: p.Gender || null,
+        Gender: p.Gender || null, Honorific: p.Honorific || null,
         Phone: p.Phone || null,
         Email: p.Email || null,
         Note: p.Note || null
@@ -302,6 +303,14 @@ class EventCmsService {
       patch.Gender = body.Gender || null;
     }
 
+    // Danh xưng tự ghi (chỉ dùng khi xưng hô là "Khác"): tối đa 20 ký tự, để trống = bỏ
+    if (body.Honorific !== undefined) {
+      const h = String(body.Honorific ?? '').trim();
+      if (h.length > HONORIFIC_MAX) throw fail(`Danh xưng tự ghi tối đa ${HONORIFIC_MAX} ký tự`);
+      patch.Honorific = h || null;
+    }
+    if (patch.Gender) patch.Honorific = null; // đã chọn Anh/Chị thì không giữ danh xưng tự ghi
+
     if (body.Email !== undefined) {
       const email = String(body.Email ?? '').trim().toLowerCase();
       if (email && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 100)) throw fail('Email chưa hợp lệ');
@@ -346,7 +355,7 @@ class EventCmsService {
       .from('participant')
       .update(patch)
       .eq('Participant_code', ticket.Participant_id)
-      .select('Fullname, Alt_name, Gender, Phone, Email, Role, Position, Company, Note, Avatar_url')
+      .select('Fullname, Alt_name, Gender, Honorific, Phone, Email, Role, Position, Company, Note, Avatar_url')
       .single();
     if (error) throw error;
     return data;
@@ -445,7 +454,7 @@ class EventCmsService {
 
     const participantRows = rows.map(r => ({
       Participant_code: r._code, Fullname: r.Fullname, Alt_name: r.Alt_name, Phone: r.Phone, Email: r.Email,
-      Avatar_url: r.Avatar_url, Gender: r.Gender, Role: r.Role, Company: r.Company, Position: r.Position, Note: r.Note
+      Avatar_url: r.Avatar_url, Gender: r.Gender, Honorific: r.Honorific || null, Role: r.Role, Company: r.Company, Position: r.Position, Note: r.Note
     }));
     const { data: insertedPeople, error: pErr } = await supabase.from('participant').insert(participantRows).select('*');
     if (pErr) throw pErr;
@@ -471,7 +480,7 @@ class EventCmsService {
         Invite_links: Array.isArray(t.Invite_links) ? t.Invite_links : [],
         participant_record_id: p.id || null, Fullname: p.Fullname || null, Alt_name: p.Alt_name || null, Role: p.Role || null,
         Avatar_url: p.Avatar_url || null, Keyword: p.Keyword || null, Company: p.Company || null, Position: p.Position || null,
-        Gender: p.Gender || null, Phone: p.Phone || null, Email: p.Email || null, Note: p.Note || null
+        Gender: p.Gender || null, Honorific: p.Honorific || null, Phone: p.Phone || null, Email: p.Email || null, Note: p.Note || null
       };
     });
   }
@@ -642,7 +651,7 @@ class EventCmsService {
       Title: e.Title || null,
       Event_background: e.Event_background || null,
       Event_intro_audio: e.Event_intro_audio || null,
-      Gender: p.Gender || null
+      Gender: p.Gender || null, Honorific: p.Honorific || null
     }];
   }
 
@@ -675,11 +684,15 @@ class EventCmsService {
     // 1. Chạy helper tạo giọng đọc mp3, truyền thêm thuộc tính giới tính
     const mp3Url = await ttsHelper.generateAndUploadTTS(
       payloadBody.Fullname,
-      payloadBody.Gender
+      payloadBody.Gender,
+      customHonorific
     );
 
+    // Danh xưng tự ghi (xưng hô "Khác") được ưu tiên; không có thì theo Anh/Chị
+    const customHonorific = cleanHonorific(payloadBody.Honorific);
     let honorific = 'Quý khách';
-    if (payloadBody.Gender === 'male') honorific = 'Ông';
+    if (customHonorific) honorific = customHonorific;
+    else if (payloadBody.Gender === 'male') honorific = 'Ông';
     else if (payloadBody.Gender === 'female') honorific = 'Bà';
 
     const displayName = `${honorific} ${payloadBody.Fullname || ''}`.trim();

@@ -3,6 +3,7 @@
 // - Mỗi dòng một khách; mã vé tạo tự động theo kiểu form đăng ký web (IC-JCIKH27-XXXXXX).
 // - Chỉ nhập link ảnh (không tải ảnh lên): link phải render được, kiểm tra bằng cách tải thật trong trình duyệt.
 // - Trùng SĐT với người đã có: máy chủ báo, BTC xác nhận mới thêm.
+import HonorificBox from '../../components/HonorificBox';
 import { useState, useRef, useEffect } from 'react';
 import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
@@ -20,7 +21,7 @@ const bad = '!border-red-400 !bg-red-50';
 
 let rowSeq = 0;
 const emptyRow = () => ({
-  _id: ++rowSeq, Gender: '', Fullname: '', Phone: '', Email: '', Role: '', Position: '', Company: '',
+  _id: ++rowSeq, Gender: '', Honorific: '', Fullname: '', Phone: '', Email: '', Role: '', Position: '', Company: '',
   Attendee_type: '', Guest_tier: DEFAULT_TIER, Attend_gala: false, Gala_fee: '', Avatar_url: '', img: null
 });
 const isBlank = (r) => !['Fullname', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Avatar_url'].some(k => String(r[k]).trim() !== '') && !r.Attend_gala && !r.Attendee_type;
@@ -183,7 +184,7 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
     const payloadRows = filled;
     const guests = payloadRows.map(r => {
       const g = {
-        Fullname: r.Fullname.trim(), Gender: r.Gender || null, Phone: r.Phone, Email: r.Email,
+        Fullname: r.Fullname.trim(), Gender: r.Gender || null, Honorific: r.Gender ? '' : String(r.Honorific || '').trim(), Phone: r.Phone, Email: r.Email,
         Role: r.Role, Position: r.Position, Company: r.Company, Attendee_type: r.Attendee_type || null, Guest_tier: r.Guest_tier || DEFAULT_TIER,
         Attend_gala: !!r.Attend_gala, Avatar_url: String(r.Avatar_url).trim()
       };
@@ -291,11 +292,9 @@ export default function GuestAddModal({ eventId, onClose, onAdded }) {
               <div key={r._id} className={`px-4 sm:px-5 py-3 border-b border-gray-100 ${idx % 2 === 0 ? 'bg-white' : 'bg-sky-100'} ${note ? 'shadow-[inset_3px_0_0_#ef4444]' : ''}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-6 text-center text-sm font-bold text-gray-400 shrink-0">{idx + 1}</span>
-                  <select className={`${cls} !w-24`} value={r.Gender} onChange={e => patchRow(r._id, { Gender: e.target.value })} aria-label="Xưng hô">
-                    <option value="">Khác</option>
-                    <option value="male">Anh</option>
-                    <option value="female">Chị</option>
-                  </select>
+                  <div className="w-36 shrink-0">
+                    <HonorificBox gender={r.Gender} honorific={r.Honorific} onChange={(patch) => patchRow(r._id, patch)} className={`${cls} !w-full`} />
+                  </div>
                   <input className={`${cls} flex-1 min-w-[200px] ${nameBad ? bad : ''}`} value={r.Fullname} onChange={e => patchRow(r._id, { Fullname: e.target.value })} placeholder="Họ và tên *" aria-label="Họ và tên" />
                   <input className={`${cls} !w-40`} value={r.Phone} onChange={e => patchRow(r._id, { Phone: e.target.value })} placeholder="Số điện thoại" aria-label="Số điện thoại" />
                   <input className={`${cls} flex-1 min-w-[200px]`} value={r.Email} onChange={e => patchRow(r._id, { Email: e.target.value })} placeholder="Email" aria-label="Email" />

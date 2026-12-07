@@ -9,6 +9,13 @@ const clean = (v, max) => {
   return t === '' ? null : t.slice(0, max);
 };
 
+// Danh xưng tự ghi (xưng hô "Khác": Senator, TS., Ông, Bà...): tối đa 20 ký tự, rỗng = không có.
+const HONORIFIC_MAX = 20;
+const cleanHonorific = (v) => {
+  const t = String(v ?? '').trim().slice(0, HONORIFIC_MAX);
+  return t === '' ? null : t;
+};
+
 // Hạng khách của vé (standard, vip...): danh sách hạng do giao diện quy định, ở đây chỉ chuẩn hóa chữ:
 // thường, bỏ dấu, khoảng trắng -> '-', chỉ giữ a-z 0-9 _ -, tối đa 30 ký tự; rỗng thì về 'standard'.
 const DEFAULT_TIER = 'standard';
@@ -41,6 +48,9 @@ function cleanGuest(g) {
   if (avatar && (!/^https:\/\//.test(avatar) || avatar.length > 500)) return { error: 'Link ảnh phải bắt đầu bằng https:// (tối đa 500 ký tự)' };
 
   const gender = o.Gender === 'male' || o.Gender === 'female' ? o.Gender : null;
+  // Danh xưng tự ghi chỉ có khi xưng hô là "Khác"; quá 20 ký tự thì báo lỗi (không tự cắt, tránh mất chữ âm thầm)
+  const honorificRaw = String(o.Honorific ?? '').trim();
+  if (!gender && honorificRaw.length > HONORIFIC_MAX) return { error: `Danh xưng tự ghi tối đa ${HONORIFIC_MAX} ký tự` };
 
   const type = o.Attendee_type || null;
   if (type !== null && !['member', 'guest'].includes(type)) return { error: 'Tư cách không hợp lệ (hội viên hoặc khách)' };
@@ -59,6 +69,7 @@ function cleanGuest(g) {
     value: {
       Fullname: name,
       Gender: gender,
+      Honorific: gender ? null : (honorificRaw || null),
       Phone: phone || null,
       Email: email || null,
       Role: clean(o.Role, 80),
@@ -84,4 +95,4 @@ function randomCode(eventId) {
   return `${codePrefix(eventId)}${hex}`;
 }
 
-module.exports = { cleanGuest, normalizeTier, DEFAULT_TIER, normalizePhone, codePrefix, randomCode, GALA_FEE_DEFAULT };
+module.exports = { cleanGuest, cleanHonorific, HONORIFIC_MAX, normalizeTier, DEFAULT_TIER, normalizePhone, codePrefix, randomCode, GALA_FEE_DEFAULT };

@@ -17,15 +17,17 @@ import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
 import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
 import { useMediaLibrary } from '../../contexts/MediaContext';
+import HonorificBox from '../../components/HonorificBox';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const TYPE_LABEL = { member: 'Hội viên', guest: 'Khách' };
 const GENDER_TITLE = { male: 'Nam', female: 'Nữ' };
+const HONORIFIC_MAX = 20; // danh xưng tự ghi (xưng hô "Khác"): tối đa 20 ký tự, khớp giới hạn ở máy chủ và DB
 const GENDER_DOT = { male: 'bg-blue-500', female: 'bg-pink-500' }; // khác / chưa rõ: xám
 // Đổi thành true khi luồng n8n gửi thiệp đã chạy: lúc đó thông báo không còn nhắc "chưa gửi đi".
 const INVITE_SENDER_READY = false;
 
-const PERSON_KEYS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
+const PERSON_KEYS = ['Fullname', 'Alt_name', 'Gender', 'Honorific', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
 const TICKET_KEYS = ['Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee'];
 const INLINE_KEYS = ['Fullname', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee'];
 const ALL_KEYS = [...PERSON_KEYS, ...TICKET_KEYS];
@@ -103,6 +105,7 @@ const validate = (draft, keys) => {
   if (keys.includes('Fullname') && text(draft.Fullname).length < 2) return 'Họ tên phải từ 2 ký tự trở lên';
   if (keys.includes('Email') && text(draft.Email) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text(draft.Email))) return 'Email chưa hợp lệ';
   if (keys.includes('Avatar_url') && !/^https:\/\//.test(text(draft.Avatar_url))) return 'Link ảnh phải bắt đầu bằng https://';
+  if (keys.includes('Honorific') && text(draft.Honorific).length > HONORIFIC_MAX) return `Danh xưng tự ghi tối đa ${HONORIFIC_MAX} ký tự`;
   if (keys.includes('Gala_fee')) {
     const fee = Number(draft.Gala_fee);
     if (!Number.isInteger(fee) || fee < 0 || fee > 99999999) return 'Số tiền Gala phải là số nguyên từ 0 trở lên (0 = không thu)';
@@ -438,6 +441,7 @@ export default function EventGuests() {
   // đổi tư cách / tick Dự Gala thì gợi ý số tiền mặc định (vẫn sửa được)
   const patchDraft = (setter, patch) => setter(prev => {
     const next = { ...prev, ...patch };
+    if (next.Gender) next.Honorific = ''; // đã chọn Anh/Chị thì bỏ danh xưng tự ghi
     const feeIsDefaultOrZero = (t) => !Number(prev.Gala_fee) || Number(prev.Gala_fee) === GALA_FEE_DEFAULT[t];
     if (next.Attend_gala && GALA_FEE_DEFAULT[next.Attendee_type] !== undefined) {
       const turnedOn = !prev.Attend_gala && next.Attend_gala;
@@ -679,7 +683,7 @@ export default function EventGuests() {
   const Avatar = ({ item, size }) => {
     const has = !!item.Avatar_url;
     return (
-      <span className={`relative inline-block shrink-0 ${size}`} title={GENDER_TITLE[item.Gender] || 'Khác'}>
+      <span className={`relative inline-block shrink-0 ${size}`} title={item.Honorific || GENDER_TITLE[item.Gender] || 'Khác'}>
         <img
           src={item.Avatar_url || avatarFallback(item.Fullname, 'ff0000')}
           alt=""
@@ -917,12 +921,12 @@ export default function EventGuests() {
 
     const inp = (k) => `w-full border rounded-lg px-3 py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'}`;
     // hint: thông báo ngắn nằm cạnh nhãn (cùng hàng) để hiện/ẩn không làm cửa sổ nhảy
-    const lbl = (label, k, hint) => (
+    const lbl = (label, k, hint, restoreKeys) => (
       <div className="flex items-center justify-between gap-2 mb-1.5 h-4">
         <span className={`shrink-0 text-[11px] font-bold uppercase tracking-wide ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{label}</span>
         {hint ? <span title={hint.text} className={`flex-1 min-w-0 truncate text-[11px] font-semibold ${hint.cls}`}>{hint.text}</span> : <span className="flex-1" />}
         {isChanged(k) && (
-          <button type="button" onClick={() => restore([k])} className="shrink-0 text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-0.5" title="Trả về giá trị ban đầu">
+          <button type="button" onClick={() => restore(restoreKeys || [k])} className="shrink-0 text-[11px] font-bold text-amber-700 hover:underline flex items-center gap-0.5" title="Trả về giá trị ban đầu">
             <i className="ph ph-arrow-counter-clockwise"></i> Khôi phục
           </button>
         )}
@@ -998,15 +1002,15 @@ export default function EventGuests() {
                     <div>{lbl('Tên gọi khác', 'Alt_name')}<input type="text" value={form.Alt_name} disabled={dis} onChange={e => setForm({ Alt_name: e.target.value })} className={inp('Alt_name')} /></div>
                   </div>
                   {/* Xưng hô, số điện thoại, email nằm chung một hàng */}
-                  <div className="grid grid-cols-2 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-3 gap-y-4">
-                    <div>{lbl('Xưng hô', 'Gender')}
-                      <select value={form.Gender || ''} disabled={dis} onChange={e => setForm({ Gender: e.target.value })} className={inp('Gender')}>
-                        <option value="">Khác</option>
-                        <option value="male">Anh</option>
-                        <option value="female">Chị</option>
-                      </select>
+                  <div className="grid grid-cols-2 sm:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1.5fr)] gap-x-3 gap-y-4">
+                    <div className="col-span-2 sm:col-span-1">{lbl('Xưng hô', isChanged('Gender') ? 'Gender' : 'Honorific', null, ['Gender', 'Honorific'])}
+                      {/* Chọn "Khác" thì chính ô này thành ô gõ để tự ghi danh xưng (Senator, TS...), tối đa 20 ký tự */}
+                      <HonorificBox
+                        gender={form.Gender || ''} honorific={form.Honorific || ''} disabled={dis}
+                        onChange={setForm} className={inp(isChanged('Honorific') ? 'Honorific' : 'Gender')}
+                      />
                     </div>
-                    <div>{lbl('Số điện thoại', 'Phone')}<input type="text" value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} className={inp('Phone')} /></div>
+                    <div className="col-span-2 sm:col-span-1">{lbl('Số điện thoại', 'Phone')}<input type="text" value={form.Phone} disabled={dis} onChange={e => setForm({ Phone: e.target.value })} className={inp('Phone')} /></div>
                     <div className="col-span-2 sm:col-span-1">{lbl('Email', 'Email')}<input type="text" value={form.Email} disabled={dis} onChange={e => setForm({ Email: e.target.value })} className={inp('Email')} /></div>
                   </div>
                 </div>
@@ -1237,7 +1241,7 @@ export default function EventGuests() {
       'Dự Gala', 'Số tiền Gala', 'Thanh toán', 'Giờ thanh toán', 'Thiệp mời', 'Link thiệp mời', 'Check-in', 'Giờ check-in', 'Giờ đăng ký', 'Ghi chú'];
     const PAY = { none: 'Không dự Gala', free: 'Không thu', paid: 'Đã thanh toán', unpaid: 'Chưa thanh toán' };
     const rows = registrations.map(r => [
-      r.Ticket_id, r.Fullname, GENDER_TITLE[r.Gender] ? (r.Gender === 'male' ? 'Anh' : 'Chị') : '',
+      r.Ticket_id, r.Fullname, GENDER_TITLE[r.Gender] ? (r.Gender === 'male' ? 'Anh' : 'Chị') : (r.Honorific || ''),
       r.Phone ? `="${r.Phone}"` : '', // giữ số 0 đầu khi mở bằng Excel
       r.Email, TYPE_LABEL[r.Attendee_type] || '', r.Role, r.Position, r.Company,
       r.Attend_gala ? 'Có' : 'Không', r.Attend_gala ? (r.Gala_fee || 0) : '',

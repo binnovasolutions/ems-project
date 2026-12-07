@@ -73,7 +73,8 @@ export async function downloadGuestTemplate() {
 
   const list = (values) => ({ type: 'list', allowBlank: true, formulae: [`"${values.join(',')}"`], showErrorMessage: true, errorTitle: 'Giá trị không hợp lệ', error: `Chọn một trong: ${values.join(', ')}` });
   for (let r = 2; r <= MAX_IMPORT_ROWS + 1; r++) {
-    ws.getCell(r, COL.Gender).dataValidation = list(['Anh', 'Chị', 'Khác']);
+    // Gợi ý Anh / Chị / Khác nhưng cho gõ tự do (danh xưng tự ghi, tối đa 20 ký tự) nên không chặn giá trị khác
+    ws.getCell(r, COL.Gender).dataValidation = { ...list(['Anh', 'Chị', 'Khác']), showErrorMessage: false };
     ws.getCell(r, COL.Attendee_type).dataValidation = list(['Hội viên', 'Khách']);
     ws.getCell(r, COL.Guest_tier).dataValidation = list(TIERS.map(t => t.label));
     ws.getCell(r, COL.Attend_gala).dataValidation = list(['Có', 'Không']);
@@ -86,7 +87,7 @@ export async function downloadGuestTemplate() {
     ['Cách dùng', 'Điền khách vào sheet "' + DATA_SHEET + '" từ dòng 2, mỗi dòng một khách. KHÔNG đổi tên hay thứ tự các cột ở dòng 1 (đổi thì hệ thống không nhận file).'],
     ['Số dòng tối đa', `${MAX_IMPORT_ROWS} khách mỗi lần nhập. Nhiều hơn thì chia làm nhiều file.`],
     ['Họ và tên', 'Bắt buộc, từ 2 ký tự.'],
-    ['Xưng hô', 'Chọn Anh / Chị / Khác. Để trống = Khác.'],
+    ['Xưng hô', 'Chọn Anh / Chị / Khác, hoặc tự gõ danh xưng khác (tối đa 20 ký tự, ví dụ Senator): tính là Khác kèm danh xưng đó. Để trống = Khác.'],
     ['Số điện thoại', 'Tùy chọn. 10 số bắt đầu bằng 0 (hoặc +84). Trùng số với khách đã có sẽ được hỏi lại trước khi lưu.'],
     ['Tư cách', 'Chọn Hội viên / Khách.'],
     ['Hạng khách', 'Chọn Thường / VIP. Để trống = Thường. VIP sẽ nhận thiệp mời riêng.'],
@@ -144,8 +145,15 @@ export async function parseGuestFile(file) {
     out.Phone = phone;
 
     const gender = norm(t.Gender);
+    out.Honorific = '';
     if (gender === '' || gender in GENDER_MAP) out.Gender = GENDER_MAP[gender] ?? '';
-    else { out.Gender = ''; warnings.push(`Dòng ${n}: Xưng hô "${t.Gender}" không nhận, để là Khác.`); }
+    else {
+      // Chữ khác Anh / Chị / Khác = Khác kèm danh xưng tự ghi (tối đa 20 ký tự)
+      out.Gender = '';
+      const own = String(t.Gender).trim().replace(/\s+/g, ' ');
+      if (own.length <= 20) out.Honorific = own;
+      else warnings.push(`Dòng ${n}: Xưng hô "${own.slice(0, 20)}…" dài quá 20 ký tự, để là Khác.`);
+    }
 
     const type = norm(t.Attendee_type);
     if (type === '') out.Attendee_type = '';

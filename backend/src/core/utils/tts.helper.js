@@ -16,7 +16,7 @@ class TtsHelper {
     return cleaned.trim();
   }
 
-  async generateAndUploadTTS(fullname, gender) {
+  async generateAndUploadTTS(fullname, gender, customHonorific) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TTS_TIMEOUT_MS);
     try {
@@ -30,6 +30,9 @@ class TtsHelper {
       } else if (gender === 'female') {
         honorific = 'Bà';
       }
+      // Danh xưng tự ghi (xưng hô "Khác") được ưu tiên
+      const custom = this.cleanText(customHonorific);
+      if (custom) honorific = custom;
 
       // Cấu trúc câu ghép mới theo yêu cầu
       const textToRead = `Chào mừng ${honorific} ${safeName} tham dự sự kiện`;

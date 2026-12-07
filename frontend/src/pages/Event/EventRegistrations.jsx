@@ -12,6 +12,7 @@ import { useToast, LOADING_DELAY_MS } from '../../components/Toast';
 import TierStar from '../../components/TierStar';
 import InviteLinkList from '../../components/InviteLinkList';
 import { useMediaLibrary } from '../../contexts/MediaContext';
+import HonorificBox from '../../components/HonorificBox';
 import { parseInviteLinks } from '../../utils/inviteLinks';
 
 const AVAILABLE_GATES = [
@@ -322,7 +323,7 @@ export default function EventRegistrations() {
   const applyTicketUpdate = (ticketId, data) =>
     setRegistrations(prev => prev.map(r => r.Ticket_id === ticketId ? { ...r, ...data } : r));
 
-  const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
+  const PERSON_FIELDS = ['Fullname', 'Alt_name', 'Gender', 'Honorific', 'Phone', 'Email', 'Role', 'Position', 'Company', 'Note', 'Avatar_url'];
   const TICKET_FIELDS = ['Attendee_type', 'Guest_tier', 'Attend_gala', 'Gala_fee', 'Paid'];
 
   const onLinkCopied = (l, ok) => (ok
@@ -335,6 +336,7 @@ export default function EventRegistrations() {
       Fullname: item.Fullname || '',
       Alt_name: item.Alt_name || '',
       Gender: item.Gender || '',
+      Honorific: item.Honorific || '',
       Phone: item.Phone || '',
       Email: item.Email || '',
       Role: item.Role || '',
@@ -764,13 +766,13 @@ export default function EventRegistrations() {
           `w-full border rounded-lg px-3 py-2 md:py-1.5 text-sm transition-colors focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed ${
             isChanged(k) ? 'bg-amber-50 border-amber-400' : 'bg-white border-gray-300'
           }`;
-        const lbl = (text, k) => (
+        const lbl = (text, k, restoreKeys) => (
           <div className="flex items-center justify-between mb-1 h-4">
             <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${isChanged(k) ? 'text-amber-700' : 'text-gray-500'}`}>{text}</span>
             {isChanged(k) && (
               <button
                 type="button"
-                onClick={() => restoreFields([k])}
+                onClick={() => restoreFields(restoreKeys || [k])}
                 className="shrink-0 text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer"
                 title="Trả về giá trị ban đầu"
               >
@@ -898,13 +900,13 @@ export default function EventRegistrations() {
                         {lbl('Họ tên *', 'Fullname')}
                         <input type="text" value={f.Fullname} onChange={e => setTicketForm({ Fullname: e.target.value })} className={inp('Fullname')} />
                       </div>
-                      <div>
-                        {lbl('Xưng hô', 'Gender')}
-                        <select value={f.Gender} onChange={e => setTicketForm({ Gender: e.target.value })} className={inp('Gender')}>
-                          <option value="male">Ông</option>
-                          <option value="female">Bà</option>
-                          <option value="">Khác</option>
-                        </select>
+                      <div className="col-span-2 md:col-span-1">
+                        {lbl('Xưng hô', isChanged('Gender') ? 'Gender' : 'Honorific', ['Gender', 'Honorific'])}
+                        {/* Chọn "Khác" thì chính ô này thành ô gõ để tự ghi danh xưng (Senator, TS...), tối đa 20 ký tự */}
+                        <HonorificBox
+                          gender={f.Gender || ''} honorific={f.Honorific || ''} maleLabel="Ông" femaleLabel="Bà"
+                          onChange={setTicketForm} className={inp(isChanged('Honorific') ? 'Honorific' : 'Gender')}
+                        />
                       </div>
                       <div>
                         {lbl('Tên gọi khác', 'Alt_name')}
