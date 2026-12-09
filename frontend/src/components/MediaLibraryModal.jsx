@@ -370,6 +370,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelectImage, opti
 
       // Mở thư viện để chọn ảnh cho một ô nào đó: tải lên xong thì chọn luôn ảnh vừa tải, khỏi bấm chọn lần nữa
       if (opts.autoSelectUploaded && savedUrl) {
+        // Bỏ danh sách nhớ tạm của thư mục, lần mở sau tải lại thì mới thấy ảnh vừa thêm
+        setMediaCache(prev => ({ ...prev, [selectedFolder]: undefined }));
         cancelPreview();
         onSelectImage(savedUrl);
         return;
