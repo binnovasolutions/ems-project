@@ -681,6 +681,9 @@ class EventCmsService {
       }
     }
 
+    // Danh xưng tự ghi (xưng hô "Khác") được ưu tiên; không có thì theo Anh/Chị
+    const customHonorific = cleanHonorific(payloadBody.Honorific);
+
     // 1. Chạy helper tạo giọng đọc mp3, truyền thêm thuộc tính giới tính
     const mp3Url = await ttsHelper.generateAndUploadTTS(
       payloadBody.Fullname,
@@ -688,8 +691,6 @@ class EventCmsService {
       customHonorific
     );
 
-    // Danh xưng tự ghi (xưng hô "Khác") được ưu tiên; không có thì theo Anh/Chị
-    const customHonorific = cleanHonorific(payloadBody.Honorific);
     let honorific = 'Quý khách';
     if (customHonorific) honorific = customHonorific;
     else if (payloadBody.Gender === 'male') honorific = 'Ông';
