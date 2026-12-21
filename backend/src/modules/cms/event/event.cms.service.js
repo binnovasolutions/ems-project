@@ -5,6 +5,12 @@ const ttsHelper = require('../../../core/utils/tts.helper');
 const { INVITE_ACTIONS, classifyInvite } = require('./invite.rules');
 const { cleanGuest, randomCode, normalizeTier, cleanHonorific, HONORIFIC_MAX } = require('./guest.rules');
 
+// Role trống thì hiện "Khách mời" thay vì để trắng (dùng cho pop-up/LED sau khi check-in qua vé)
+function resolveRoleDisplay(rawRole) {
+  const role = (rawRole || '').trim();
+  return role || 'Khách mời';
+}
+
 class EventCmsService {
 
   // ==========================================
@@ -645,13 +651,16 @@ class EventCmsService {
       Ticket_id: ticket.Ticket_id,
       Fullname: p.Fullname || null,
       Avatar_url: p.Avatar_url || null,
-      Role: p.Role || 'Đại biểu',
+      Role: resolveRoleDisplay(p.Role),
       Company: p.Company || null,
       Position: p.Position || null,
       Title: e.Title || null,
       Event_background: e.Event_background || null,
       Event_intro_audio: e.Event_intro_audio || null,
-      Gender: p.Gender || null, Honorific: p.Honorific || null
+      Gender: p.Gender || null, Honorific: p.Honorific || null,
+      Attend_gala: ticket.Attend_gala === true,
+      Gala_fee: ticket.Gala_fee ?? null,
+      Paid_at: ticket.Paid_at || null
     }];
   }
 
@@ -693,8 +702,8 @@ class EventCmsService {
 
     let honorific = 'Quý khách';
     if (customHonorific) honorific = customHonorific;
-    else if (payloadBody.Gender === 'male') honorific = 'Ông';
-    else if (payloadBody.Gender === 'female') honorific = 'Bà';
+    else if (payloadBody.Gender === 'male') honorific = 'Anh';
+    else if (payloadBody.Gender === 'female') honorific = 'Chị';
 
     const displayName = `${honorific} ${payloadBody.Fullname || ''}`.trim();
 

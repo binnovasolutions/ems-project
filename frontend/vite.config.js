@@ -8,7 +8,8 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    port: 7010, 
+    port: 7010,
     strictPort: true,
+    host: true,
   }
 })

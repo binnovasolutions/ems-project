@@ -166,14 +166,16 @@ export default function EventRegistrations() {
   const handleToggleClick = (ticketId, currentStatus) => {
     if (currentStatus === 'lock') return;
     const nextStatus = currentStatus === 'checked-in' ? 'registered' : 'checked-in';
-    
+    const guestName = registrations.find(r => r.Ticket_id === ticketId)?.Fullname || '';
+
     setConfirmModal({
       isOpen: true,
       ticketId,
       currentStatus,
       nextStatus,
       stage: 'confirm',
-      guestInfo: null
+      guestInfo: null,
+      guestName
     });
   };
 
@@ -642,7 +644,7 @@ export default function EventRegistrations() {
       {/* KHỐI POP-UP XÁC NHẬN HOẶC CHÀO MỪNG LED */}
       {confirmModal.isOpen && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in px-4">
-          <div className="bg-white rounded-xl shadow-2xl border border-gray-200 p-6 w-full max-w-sm transform transition-all scale-100">
+          <div className="bg-white rounded-xl shadow-2xl border border-gray-200 p-7 w-full max-w-lg transform transition-all scale-100">
             
             {confirmModal.stage === 'confirm' ? (
               <>
@@ -658,7 +660,8 @@ export default function EventRegistrations() {
                 
                 <p className="text-sm text-gray-600 text-center mb-6 leading-relaxed">
                   Bạn có chắc chắn muốn {confirmModal.nextStatus === 'checked-in' ? 'cập nhật trạng thái thành' : 'hủy trạng thái'} <span className={`font-bold whitespace-nowrap ${confirmModal.nextStatus === 'checked-in' ? 'text-green-600' : 'text-red-600'}`}>{confirmModal.nextStatus === 'checked-in' ? 'Đã check-in ' : 'Chưa check-in '}</span>
-                  cho mã vé <span className="font-mono font-bold text-[#1e3a8a] whitespace-nowrap">{confirmModal.ticketId}</span>?
+                  cho mã vé <span className="font-mono font-bold text-[#1e3a8a] whitespace-nowrap">{confirmModal.ticketId}</span>
+                  {confirmModal.guestName && <> (<span className="font-bold text-gray-800">{confirmModal.guestName}</span>)</>}?
                 </p>
                 
                 <div className="flex items-center gap-3">
@@ -692,32 +695,51 @@ export default function EventRegistrations() {
                   <i className="ph text-3xl ph-check-circle"></i>
                 </div>
                 
-                <h3 className="text-lg font-bold text-gray-900 text-center mb-1">Xác thực thành công</h3>
-                <p className="text-xs text-gray-400 text-center mb-4">
+                <h3 className="text-xl font-bold text-gray-900 text-center mb-1">Xác thực thành công</h3>
+                <p className="text-sm text-gray-400 text-center mb-4">
                   Mã số vé: <span className="font-mono font-bold text-[#1e3a8a]">{confirmModal.ticketId}</span>
                 </p>
 
                 {confirmModal.guestInfo && (
-                  <div className="bg-gray-50 border border-gray-100 rounded-xl p-3 flex items-center gap-3 mb-6 text-left">
+                  <div className="bg-gray-50 border border-gray-100 rounded-xl p-4 flex items-center gap-4 mb-6 text-left">
                     <img
                       src={confirmModal.guestInfo.Avatar_url || avatarFallback(confirmModal.guestInfo.Fullname, 'ff0000')}
                       alt="avatar"
-                      className="w-12 h-12 rounded-full object-cover border border-gray-200 flex-shrink-0"
+                      className="w-16 h-16 rounded-full object-cover border border-gray-200 flex-shrink-0"
                       onError={(e) => { e.target.src = avatarFallback(confirmModal.guestInfo.Fullname, 'ff0000'); }}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-black text-gray-900 truncate">
+                      <p className="text-base font-black text-gray-900 truncate">
                         {confirmModal.guestInfo.Fullname || 'Người tham dự'}
-                        <span className="font-semibold text-gray-500 text-[11px] ml-1">
-                          - {confirmModal.guestInfo.Role || 'Đại biểu'}
-                        </span>
                       </p>
-                      <p className="text-[11px] text-gray-600 truncate mt-0.5">
+                      <p className="text-sm font-semibold text-gray-500 line-clamp-2 mt-0.5">
+                        {confirmModal.guestInfo.Role || 'Khách mời'}
+                      </p>
+                      <p className="text-sm text-gray-600 truncate mt-0.5">
                         {confirmModal.guestInfo.Position || 'Chưa cập nhật chức vụ'}
                       </p>
-                      <p className="text-[11px] font-bold text-[#1e3a8a] truncate mt-0.5">
+                      <p className="text-sm font-bold text-[#1e3a8a] truncate mt-0.5">
                         {confirmModal.guestInfo.Company || 'Chưa cập nhật đơn vị'}
                       </p>
+                      <div className="mt-2 pt-2 border-t border-gray-200 space-y-1">
+                        <p className="text-sm m-0">
+                          <span className="text-gray-400">Gala: </span>
+                          <span className="font-bold text-gray-700">
+                            {confirmModal.guestInfo.Attend_gala ? 'Tham dự' : 'Không tham dự'}
+                          </span>
+                        </p>
+                        <p className="text-sm font-bold m-0">
+                          {!confirmModal.guestInfo.Attend_gala ? (
+                            <span className="text-gray-400">---</span>
+                          ) : !confirmModal.guestInfo.Gala_fee ? (
+                            <span className="text-blue-600">Miễn phí</span>
+                          ) : confirmModal.guestInfo.Paid_at ? (
+                            <span className="text-green-600">Đã thanh toán: {fmtMoney(confirmModal.guestInfo.Gala_fee)}</span>
+                          ) : (
+                            <span className="text-red-600">Chưa thanh toán: {fmtMoney(confirmModal.guestInfo.Gala_fee)}</span>
+                          )}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -727,15 +749,15 @@ export default function EventRegistrations() {
                     type="button"
                     disabled={isConfirmLoading}
                     onClick={() => setConfirmModal({ isOpen: false, ticketId: null, currentStatus: null, nextStatus: null, stage: 'confirm', guestInfo: null })}
-                    className="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-50 text-xs"
+                    className="flex-1 py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors disabled:opacity-50 text-sm"
                   >
                     Bỏ qua
                   </button>
-                  <button 
+                  <button
                     type="button"
                     disabled={isConfirmLoading}
                     onClick={() => handleWelcomeLedFromModal(confirmModal.guestInfo)}
-                    className="flex-[2] py-2.5 px-4 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed text-xs shadow-sm"
+                    className="flex-[2] py-3 px-4 bg-[#1e3a8a] hover:bg-[#172554] text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-80 disabled:cursor-not-allowed text-sm shadow-sm"
                   >
                     {isConfirmLoading ? (
                       <><i className="ph ph-spinner animate-spin text-sm"></i> Đang đẩy LED...</>
@@ -904,7 +926,7 @@ export default function EventRegistrations() {
                         {lbl('Xưng hô', isChanged('Gender') ? 'Gender' : 'Honorific', ['Gender', 'Honorific'])}
                         {/* Chọn "Khác" thì chính ô này thành ô gõ để tự ghi danh xưng (Senator, TS...), tối đa 20 ký tự */}
                         <HonorificBox
-                          gender={f.Gender || ''} honorific={f.Honorific || ''} maleLabel="Ông" femaleLabel="Bà"
+                          gender={f.Gender || ''} honorific={f.Honorific || ''}
                           onChange={setTicketForm} className={inp(isChanged('Honorific') ? 'Honorific' : 'Gender')}
                         />
                       </div>

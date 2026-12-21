@@ -131,7 +131,7 @@ export default function EventQuickWelcome() {
     <li key={item.key} className="flex items-center justify-between gap-3 px-3 py-2">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-gray-800 truncate">
-          {item.Gender === 'female' ? 'Bà' : 'Ông'} {item.Fullname}
+          {item.Gender === 'female' ? 'Chị' : 'Anh'} {item.Fullname}
         </div>
         <div className="text-[11px] text-gray-500 truncate">
           {item.greeted ? `Đã chào ${item.greetedAt.toLocaleTimeString('vi-VN')}` : 'Chưa chào'}
@@ -230,8 +230,8 @@ export default function EventQuickWelcome() {
           <div>
             <label className="block text-xs font-bold text-gray-600 mb-1">Xưng hô <span className="text-red-500">*</span></label>
             <div className="flex gap-3">
-              {genderBtn('male', 'Ông')}
-              {genderBtn('female', 'Bà')}
+              {genderBtn('male', 'Anh')}
+              {genderBtn('female', 'Chị')}
             </div>
           </div>
 

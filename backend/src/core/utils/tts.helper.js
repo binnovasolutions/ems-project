@@ -26,16 +26,16 @@ class TtsHelper {
       // Xử lý danh xưng chuẩn phong cách phóng sự chuyên nghiệp
       let honorific = 'Quý khách';
       if (gender === 'male') {
-        honorific = 'Ông';
+        honorific = 'Anh';
       } else if (gender === 'female') {
-        honorific = 'Bà';
+        honorific = 'Chị';
       }
       // Danh xưng tự ghi (xưng hô "Khác") được ưu tiên
       const custom = this.cleanText(customHonorific);
       if (custom) honorific = custom;
 
-      // Cấu trúc câu ghép mới theo yêu cầu
-      const textToRead = `Chào mừng ${honorific} ${safeName} tham dự sự kiện`;
+      // Cấu trúc câu ghép mới theo yêu cầu (dấu phẩy để TTS ngắt nghỉ giữa 3 đoạn, đỡ đọc liền một hơi)
+      const textToRead = `Chào mừng, ${honorific} ${safeName}, tham dự sự kiện`;
       logger.info(`🔊 [TTS] Bắt đầu gọi Viettel AI cho text: "${textToRead}"`);
 
       // 1. Gọi API Viettel AI
@@ -48,8 +48,8 @@ class TtsHelper {
         },
         body: JSON.stringify({
           text: textToRead,
-          voice: "hn-phuongtrang", 
-          speed: 1,
+          voice: "hn-thanhtung",
+          speed: 0.9,
           tts_return_option: 3, 
           token: process.env.VIETTEL_AI_ACCESS_KEY,
           without_filter: false

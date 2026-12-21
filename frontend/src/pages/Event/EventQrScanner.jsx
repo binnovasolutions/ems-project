@@ -6,6 +6,8 @@ import { apiService } from '../../services/api.service';
 import { ENDPOINTS } from '../../constants/api';
 import { avatarFallback } from '../../utils/media';
 
+const fmtMoney = (n) => `${(n || 0).toLocaleString('vi-VN')}đ`;
+
 const AVAILABLE_GATES = [
   { id: 'gate1', label: 'Cổng 1' },
   { id: 'gate2', label: 'Cổng 2' },
@@ -310,7 +312,7 @@ export default function EventQrScanner() {
       </div>
 
       {/* ZONE 2: MESSAGE BOX */}
-      <div className="w-full max-w-sm h-[160px] flex flex-col justify-end pb-4 shrink-0 relative">
+      <div className="w-full max-w-sm h-[260px] flex flex-col justify-end pb-4 shrink-0 relative">
         
         {scanStatus === 'idle' && (
           <div className="text-center text-white/60 animate-fade-in absolute w-full bottom-4">
@@ -341,10 +343,10 @@ export default function EventQrScanner() {
             <div className="absolute top-0 left-0 w-1 h-full bg-green-500"></div>
             
             <div className="flex justify-between items-center pb-2 border-b border-gray-100 mb-3">
-              <h3 className="font-bold text-gray-800 text-xs flex items-center gap-1.5">
+              <h3 className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
                 <i className="ph ph-check-circle text-lg text-green-600"></i> Xác thực thành công
               </h3>
-              <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[10px] font-mono font-bold">
+              <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded text-[11px] font-mono font-bold">
                 {guestInfo.Ticket_id || (isAutoMode ? lastScanned.current.code : scannedCode)}
               </span>
             </div>
@@ -353,22 +355,41 @@ export default function EventQrScanner() {
               <img
                 src={guestInfo.Avatar_url || avatarFallback(guestInfo.Fullname, 'ff0000')}
                 alt="avatar"
-                className="w-14 h-14 rounded-full object-cover border border-gray-200 flex-shrink-0"
+                className="w-16 h-16 rounded-full object-cover border border-gray-200 flex-shrink-0"
                 onError={(e) => { e.target.src = avatarFallback(guestInfo.Fullname, 'ff0000'); }}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-black text-gray-900 truncate">
+                <p className="text-base font-black text-gray-900 truncate">
                   {guestInfo.Fullname || 'Người tham dự'}
-                  <span className="font-semibold text-gray-500 text-[11px] ml-1">
-                    - {guestInfo.Role || 'Đại biểu'}
-                  </span>
                 </p>
-                <p className="text-[11px] text-gray-600 truncate mt-1">
+                <p className="text-xs font-semibold text-gray-500 line-clamp-2 mt-0.5">
+                  {guestInfo.Role || 'Khách mời'}
+                </p>
+                <p className="text-xs text-gray-600 truncate mt-0.5">
                   {guestInfo.Position || 'Chưa cập nhật chức vụ'}
                 </p>
-                <p className="text-[11px] font-bold text-[#1e3a8a] truncate mt-0.5">
+                <p className="text-xs font-bold text-[#1e3a8a] truncate mt-0.5">
                   {guestInfo.Company || 'Chưa cập nhật đơn vị'}
                 </p>
+                <div className="mt-1.5 pt-1.5 border-t border-gray-200 space-y-0.5">
+                  <p className="text-xs m-0">
+                    <span className="text-gray-400">Gala: </span>
+                    <span className="font-bold text-gray-700">
+                      {guestInfo.Attend_gala ? 'Tham dự' : 'Không tham dự'}
+                    </span>
+                  </p>
+                  <p className="text-xs font-bold m-0">
+                    {!guestInfo.Attend_gala ? (
+                      <span className="text-gray-400">---</span>
+                    ) : !guestInfo.Gala_fee ? (
+                      <span className="text-blue-600">Miễn phí</span>
+                    ) : guestInfo.Paid_at ? (
+                      <span className="text-green-600">Đã thanh toán: {fmtMoney(guestInfo.Gala_fee)}</span>
+                    ) : (
+                      <span className="text-red-600">Chưa thanh toán: {fmtMoney(guestInfo.Gala_fee)}</span>
+                    )}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
