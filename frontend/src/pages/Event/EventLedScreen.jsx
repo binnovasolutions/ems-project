@@ -194,9 +194,19 @@ export default function EventLedScreen() {
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] z-0"></div>
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#1e3a8a]/30 via-transparent to-[#000000]/90 z-0"></div>
 
+      {/* Icon nhỏ góc màn hình, chỉ bật khi khách có dự Gala: xanh = đã thu/miễn phí, đỏ = chưa thu.
+          Không dự Gala thì không hiện gì — để lễ tân đứng ngoài liếc nhanh mà không cần nhìn kỹ danh sách. */}
+      {currentGuest?.attend_gala && (
+        <div className="fixed top-3 right-3 md:top-4 md:right-4 z-20 pointer-events-none flex items-center justify-center w-8 h-8 md:w-10 md:h-10 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+          <i className={`ph-fill ph-martini text-base md:text-xl ${
+            currentGuest.paid_at || Number(currentGuest.gala_fee) === 0 ? 'text-emerald-600' : 'text-red-600'
+          }`}></i>
+        </div>
+      )}
+
       {currentGuest ? (
         // HIỂN THỊ THÔNG TIN KHÁCH
-        <div 
+        <div
           key={currentGuest.name || Date.now()} 
           className="relative z-10 flex flex-col items-center justify-center h-full w-full max-w-[95vw] md:max-w-7xl p-4 md:p-8 animate-blur-in"
         >
@@ -241,6 +251,14 @@ export default function EventLedScreen() {
 
           {/* Khối thông tin chữ */}
           <div className="text-center w-full flex flex-col items-center">
+            {currentGuest.attend_gala && Number(currentGuest.gala_fee) === 0 && (
+              <div className="flex items-center gap-2 mb-3 md:mb-4 px-5 py-1.5 md:px-6 md:py-2 rounded-full bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-400 shadow-[0_0_25px_rgba(234,179,8,0.6)]">
+                <i className="ph-fill ph-star text-black text-base md:text-lg"></i>
+                <span className="text-black font-black text-base md:text-xl tracking-[0.25em]">VIP</span>
+                <i className="ph-fill ph-star text-black text-base md:text-lg"></i>
+              </div>
+            )}
+
             <h1 className="text-5xl md:text-7xl lg:text-[8vh] font-black tracking-tight mb-3 md:mb-4 drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] leading-tight [text-wrap:balance] text-transparent bg-clip-text bg-gradient-to-b from-white via-yellow-200 to-yellow-400">
               {currentGuest.name || "Khách mời"}
             </h1>
