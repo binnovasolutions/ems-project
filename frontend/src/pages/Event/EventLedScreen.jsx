@@ -1,10 +1,53 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '../../services/supabaseClient';
 import { isVideoUrl, avatarFallback } from '../../utils/media';
 
 // Hằng số mặc định cho thời gian hiển thị (giây)
 const DEFAULT_DISPLAY_DURATION_SECONDS = 10;
+
+// Bảng màu bộ nhận diện JCI IC2027 (xem skill jci-ic-2027-design-style)
+const IC_NAVY = '#102A64';
+const IC_ORANGE = '#F06A0A';
+const IC_ORANGE_2 = '#EC580A';
+const IC_GOLD_0 = '#FFD678';
+const IC_GOLD_1 = '#CD8C28';
+const BARLOW = "'Barlow Semi Condensed', sans-serif";
+
+// Tiêu đề sự kiện luôn ở 1 dòng: tự co cỡ chữ cho vừa độ rộng khung chứa,
+// vì nội dung title lấy từ dữ liệu sự kiện nên độ dài không cố định trước.
+function FitOneLineTitle({ text, maxPx, minPx = 18, className, style }) {
+  const ref = useRef(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !el.parentElement) return;
+
+    const fit = () => {
+      const available = el.parentElement.clientWidth;
+      let size = maxPx;
+      el.style.fontSize = size + 'px';
+      while (size > minPx && el.scrollWidth > available) {
+        size -= 1;
+        el.style.fontSize = size + 'px';
+      }
+    };
+
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [text, maxPx, minPx]);
+
+  return (
+    <h3
+      ref={ref}
+      className={className}
+      style={{ whiteSpace: 'nowrap', display: 'inline-block', ...style }}
+    >
+      {text}
+    </h3>
+  );
+}
 
 export default function EventLedScreen() {
   const { id, gate } = useParams(); 
@@ -31,6 +74,23 @@ export default function EventLedScreen() {
   // --- CÁC BIẾN QUẢN LÝ ÂM THANH ---
   const [isAudioUnlocked, setIsAudioUnlocked] = useState(false);
   const currentAudioRef = useRef(null);
+
+  // Video nền: tự xử lý lặp lại bằng tay (thay vì thuộc tính loop) để làm dịu
+  // chỗ giật khi video quay vòng — tăng blur lên rồi tua về đầu rồi dịu blur lại,
+  // thay vì nhảy khung hình đột ngột (không làm tối/nháy đen màn hình).
+  const bgVideoRef = useRef(null);
+  const [bgVideoBlur, setBgVideoBlur] = useState(7);
+  const handleBgVideoLoopEnd = () => {
+    const v = bgVideoRef.current;
+    setBgVideoBlur(40);
+    setTimeout(() => {
+      if (v) {
+        v.currentTime = 0;
+        v.play().catch(() => {});
+      }
+      setTimeout(() => setBgVideoBlur(7), 120);
+    }, 380);
+  };
 
   // [LUỒNG 1]: Rút người từ Hàng đợi (CHỈ RÚT KHI ĐÃ BẤM UNLOCK)
   useEffect(() => {
@@ -165,13 +225,15 @@ export default function EventLedScreen() {
            key theo URL để remount khi realtime đổi nền giữa chừng. */
         <video
           key={eventInfo.background}
+          ref={bgVideoRef}
           src={eventInfo.background}
           autoPlay
           muted
-          loop
           playsInline
           preload="auto"
-          className="absolute inset-0 w-full h-full object-cover blur-[7px] scale-110 transition-all duration-1000 z-0"
+          onEnded={handleBgVideoLoopEnd}
+          className="absolute inset-0 w-full h-full object-cover scale-110 z-0"
+          style={{ filter: `blur(${bgVideoBlur}px)`, transition: 'filter 420ms ease-in-out' }}
           onError={(e) => { e.currentTarget.style.display = 'none'; }}
         />
       ) : (
@@ -191,8 +253,8 @@ export default function EventLedScreen() {
       )}
 
       {/* 3. LỚP MẶT NẠ ĐEN & GRADIENT: Làm dịu nền để nổi bật chữ và Avatar lên */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] z-0"></div>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#1e3a8a]/30 via-transparent to-[#000000]/90 z-0"></div>
+      <div className="absolute inset-0 bg-black/22 backdrop-blur-[2px] z-0"></div>
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-[#1e3a8a]/15 via-transparent to-[#000000]/60 z-0"></div>
 
       {/* Icon nhỏ góc màn hình, chỉ bật khi khách có dự Gala: xanh = đã thu/miễn phí, đỏ = chưa thu.
           Không dự Gala thì không hiện gì — để lễ tân đứng ngoài liếc nhanh mà không cần nhìn kỹ danh sách. */}
@@ -210,23 +272,37 @@ export default function EventLedScreen() {
           key={currentGuest.name || Date.now()} 
           className="relative z-10 flex flex-col items-center justify-center h-full w-full max-w-[95vw] md:max-w-7xl p-4 md:p-8 animate-blur-in"
         >
-          {/* Tiêu đề sự kiện */}
-          <div className="w-full text-center mb-6 md:mb-10 lg:mb-12 flex-shrink-0">
-            <h3 className="text-[#e2e8f0] font-bold tracking-[0.15em] md:tracking-[0.25em] uppercase text-xl md:text-3xl lg:text-[4vh] drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)] break-words [text-wrap:balance] leading-snug">
-              {eventInfo.title}
-            </h3>
-            <div className="w-32 md:w-48 lg:w-64 h-1 bg-gradient-to-r from-transparent via-yellow-500 to-transparent mx-auto mt-4 opacity-80"></div>
+          {/* Tiêu đề sự kiện: luôn 1 dòng, chữ navy + quầng sáng kem (đúng bộ nhận diện IC2027) */}
+          {/* px cố định (không theo vw) để chừa chỗ cho badge Gala/thanh toán góc trên-phải, không bị đè chữ */}
+          <div className="w-full text-center mb-3 md:mb-4 lg:mb-5 flex-shrink-0 overflow-visible px-16 md:px-20 pt-1">
+            <FitOneLineTitle
+              text={eventInfo.title}
+              maxPx={Math.round((typeof window !== 'undefined' ? window.innerHeight : 1080) * 0.075)}
+              minPx={16}
+              className="uppercase tracking-[0.06em] md:tracking-[0.1em]"
+              style={{
+                fontFamily: BARLOW,
+                fontWeight: 800,
+                fontStyle: 'italic',
+                color: IC_NAVY,
+                textShadow: '0 0 14px rgba(255,250,240,0.95), 0 0 30px rgba(255,250,240,0.7)'
+              }}
+            />
+            <div className="w-32 md:w-48 lg:w-64 h-1 mx-auto mt-3 md:mt-4 opacity-90 rounded-full" style={{ backgroundColor: IC_ORANGE }}></div>
           </div>
 
-          {/* Avatar đại biểu */}
-          <div className="mb-6 md:mb-8 lg:mb-10 relative flex-shrink-0 p-[3px] rounded-full bg-gradient-to-br from-yellow-300 via-yellow-500 to-amber-600 shadow-[0_0_30px_5px_rgba(234,179,8,0.4)]">
-            <div className="absolute inset-[-6px] border-[2px] border-yellow-500/30 rounded-full animate-pulse"></div>
+          {/* Avatar đại biểu: to hơn, viền vàng gradient đúng bộ nhận diện */}
+          <div
+            className="mb-3 md:mb-5 lg:mb-6 relative flex-shrink-0 p-[3px] rounded-full shadow-[0_0_30px_5px_rgba(205,140,40,0.4)]"
+            style={{ background: `linear-gradient(135deg, ${IC_GOLD_0}, ${IC_GOLD_1})` }}
+          >
+            <div className="absolute inset-[-6px] rounded-full animate-pulse" style={{ border: `2px solid ${IC_GOLD_1}4d` }}></div>
             {/* Thứ tự ảnh: ảnh người đến -> logo BTC (Event_logo) -> chữ cái đầu. Logo dùng object-contain + đệm để không bị cắt. */}
             <img
               key={`${currentGuest.name}|${currentGuest.avatar}`}
               src={currentGuest.avatar || currentGuest.event_logo || avatarFallback(currentGuest.name, '990000')}
               alt="avatar"
-              className={`w-48 h-48 md:w-64 md:h-64 lg:w-[30vh] lg:h-[30vh] rounded-full border-[3px] md:border-[4px] border-white/90 relative z-10 bg-white ${
+              className={`w-64 h-64 md:w-72 md:h-72 lg:w-[37vh] lg:h-[37vh] rounded-full border-[3px] md:border-[4px] border-white/90 relative z-10 bg-white ${
                 !currentGuest.avatar && currentGuest.event_logo ? 'object-contain p-4 md:p-6' : 'object-cover'
               }`}
               onError={(e) => {
@@ -251,42 +327,83 @@ export default function EventLedScreen() {
 
           {/* Khối thông tin chữ */}
           <div className="text-center w-full flex flex-col items-center">
-            {currentGuest.attend_gala && Number(currentGuest.gala_fee) === 0 && (
-              <div className="flex items-center gap-2 mb-3 md:mb-4 px-5 py-1.5 md:px-6 md:py-2 rounded-full bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-400 shadow-[0_0_25px_rgba(234,179,8,0.6)]">
-                <i className="ph-fill ph-star text-black text-base md:text-lg"></i>
-                <span className="text-black font-black text-base md:text-xl tracking-[0.25em]">VIP</span>
-                <i className="ph-fill ph-star text-black text-base md:text-lg"></i>
+            {/* Tên khách: dải cam căn giữa y như cũ. Nhãn VIP (nếu có) chỉ gắn thêm bên phải
+                bằng absolute, không tham gia căn giữa — tên không bị lệch tâm vì có thêm VIP. */}
+            <div className="relative inline-block max-w-[92vw] mb-2 md:mb-3">
+              <div
+                className="px-6 md:px-10 lg:px-12 py-1 md:py-1.5 lg:py-2"
+                style={{
+                  background: 'linear-gradient(90deg, rgba(255,150,20,0) 0%, #FF9614 12%, #F56905 50%, #FF9614 88%, rgba(255,150,20,0) 100%)'
+                }}
+              >
+                <h1
+                  className="text-4xl md:text-6xl lg:text-[7vh] leading-tight whitespace-nowrap text-white"
+                  style={{ fontFamily: BARLOW, fontWeight: 700 }}
+                >
+                  {currentGuest.name || "Khách mời"}
+                </h1>
               </div>
-            )}
 
-            <h1 className="text-5xl md:text-7xl lg:text-[8vh] font-black tracking-tight mb-3 md:mb-4 drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] leading-tight [text-wrap:balance] text-transparent bg-clip-text bg-gradient-to-b from-white via-yellow-200 to-yellow-400">
-              {currentGuest.name || "Khách mời"}
-            </h1>
+              {currentGuest.attend_gala && Number(currentGuest.gala_fee) === 0 && (
+                <div
+                  className="absolute left-full top-0 h-full ml-3 md:ml-4 flex items-center gap-1.5 md:gap-2 px-4 md:px-6 rounded-full shadow-[0_0_25px_rgba(234,179,8,0.6)] whitespace-nowrap"
+                  style={{ background: '#FFE600' }}
+                >
+                  <i className="ph-fill ph-star text-lg md:text-2xl lg:text-[2.6vh]" style={{ color: IC_NAVY }}></i>
+                  <span className="font-black text-lg md:text-2xl lg:text-[2.8vh] tracking-[0.2em]" style={{ color: IC_NAVY }}>VIP</span>
+                  <i className="ph-fill ph-star text-lg md:text-2xl lg:text-[2.6vh]" style={{ color: IC_NAVY }}></i>
+                </div>
+              )}
+            </div>
 
-            {currentGuest.role && (
-              <h2 className="text-3xl md:text-5xl lg:text-[5vh] font-extrabold text-white mb-2 md:mb-4 drop-shadow-xl uppercase tracking-wide opacity-95">
-                {currentGuest.role}
-              </h2>
-            )}
+            {/* Chức danh + vị trí + công ty: không đóng khung — chỉ có 1 lớp sương kem mờ dần, không viền cứng (soft_haze, không phải kính/panel) */}
+            {(currentGuest.role || currentGuest.position || currentGuest.company) && (
+              <div className="relative mt-1 px-6 py-2 md:px-10 md:py-3 max-w-[92vw]">
+                <div
+                  className="absolute -inset-x-[8%] -inset-y-[25%] -z-10 pointer-events-none"
+                  style={{
+                    background: 'radial-gradient(ellipse at center, rgba(255,250,240,0.55) 0%, rgba(255,250,240,0.26) 45%, rgba(255,250,240,0) 72%)',
+                    filter: 'blur(26px)'
+                  }}
+                ></div>
+                {currentGuest.role && (
+                  <h2
+                    className="text-3xl md:text-4xl lg:text-[4.3vh] uppercase tracking-wide [text-wrap:balance]"
+                    style={{
+                      fontFamily: BARLOW, fontWeight: 700, fontStyle: 'italic', color: IC_NAVY,
+                      textShadow: '0 0 10px rgba(255,255,255,0.95), 0 0 22px rgba(255,255,255,0.7)'
+                    }}
+                  >
+                    {currentGuest.role}
+                  </h2>
+                )}
 
-            {(currentGuest.position || currentGuest.company) && (
-              <div className="flex items-center justify-center w-full my-4 md:my-6 opacity-80">
-                <div className="h-[2px] bg-gradient-to-r from-transparent to-yellow-600 w-24 md:w-32 lg:w-48"></div>
-                <div className="w-2 h-2 bg-yellow-500 rounded-full mx-3 shadow-[0_0_10px_#eab308]"></div>
-                <div className="h-[2px] bg-gradient-to-l from-transparent to-yellow-600 w-24 md:w-32 lg:w-48"></div>
+                {(currentGuest.position || currentGuest.company) && (
+                  <div className="flex items-center justify-center w-full my-2 md:my-3 opacity-90">
+                    <div className="h-[2px] w-24 md:w-32 lg:w-48" style={{ backgroundColor: IC_ORANGE, opacity: 0.6 }}></div>
+                    <div className="w-2 h-2 rounded-full mx-3" style={{ backgroundColor: IC_ORANGE }}></div>
+                    <div className="h-[2px] w-24 md:w-32 lg:w-48" style={{ backgroundColor: IC_ORANGE, opacity: 0.6 }}></div>
+                  </div>
+                )}
+
+                {currentGuest.position && (
+                  <h3
+                    className="text-2xl md:text-4xl lg:text-[4.2vh] mb-1 [text-wrap:balance]"
+                    style={{ fontFamily: BARLOW, fontWeight: 600, color: IC_NAVY, opacity: 0.85 }}
+                  >
+                    {currentGuest.position}
+                  </h3>
+                )}
+
+                {currentGuest.company && (
+                  <h4
+                    className="text-xl md:text-3xl lg:text-[3.8vh] uppercase tracking-wider [text-wrap:balance]"
+                    style={{ fontFamily: BARLOW, fontWeight: 700, color: IC_ORANGE_2 }}
+                  >
+                    {currentGuest.company}
+                  </h4>
+                )}
               </div>
-            )}
-            
-            {currentGuest.position && (
-              <h3 className="text-2xl md:text-4xl lg:text-[4vh] font-medium text-gray-200 mb-2 drop-shadow-xl [text-wrap:balance]">
-                {currentGuest.position}
-              </h3>
-            )}
-
-            {currentGuest.company && (
-              <h4 className="text-xl md:text-3xl lg:text-[3.5vh] font-bold text-yellow-500 drop-shadow-xl mt-1 uppercase tracking-wider [text-wrap:balance]">
-                {currentGuest.company}
-              </h4>
             )}
           </div>
         </div>
@@ -295,16 +412,28 @@ export default function EventLedScreen() {
         <div className="relative z-10 flex flex-col items-center justify-center h-full w-full p-4 animate-blur-in text-center opacity-95">
           {!hasReceivedPayload ? (
             <div className="flex flex-col items-center justify-center gap-6 md:gap-10">
-              <h2 className="text-4xl md:text-6xl lg:text-[7vh] font-black text-[#e2e8f0] tracking-[0.1em] uppercase drop-shadow-2xl text-center [text-wrap:balance] leading-tight">
+              <h2
+                className="text-4xl md:text-6xl lg:text-[7vh] uppercase text-center [text-wrap:balance] leading-tight"
+                style={{
+                  fontFamily: BARLOW, fontWeight: 800, fontStyle: 'italic', color: IC_NAVY,
+                  textShadow: '0 0 14px rgba(255,250,240,0.95), 0 0 30px rgba(255,250,240,0.7)'
+                }}
+              >
                 {eventInfo.title}
               </h2>
-              <div className="w-16 h-1 bg-yellow-500 opacity-50 rounded-full"></div>
+              <div className="w-16 h-1 opacity-80 rounded-full" style={{ backgroundColor: IC_ORANGE }}></div>
               <h3 className="text-3xl md:text-5xl lg:text-[5vh] font-bold text-yellow-400 tracking-wide drop-shadow-xl text-center">
                 Chào mừng Quý đại biểu
               </h3>
             </div>
           ) : (
-            <h2 className="text-5xl md:text-7xl lg:text-[8vh] font-black text-[#e2e8f0] tracking-[0.1em] uppercase drop-shadow-[0_5px_25px_rgba(0,0,0,0.9)] px-4 text-center leading-tight [text-wrap:balance]">
+            <h2
+              className="text-5xl md:text-7xl lg:text-[8vh] uppercase px-4 text-center leading-tight [text-wrap:balance]"
+              style={{
+                fontFamily: BARLOW, fontWeight: 800, fontStyle: 'italic', color: IC_NAVY,
+                textShadow: '0 0 14px rgba(255,250,240,0.95), 0 0 30px rgba(255,250,240,0.7)'
+              }}
+            >
               {eventInfo.title}
             </h2>
           )}
