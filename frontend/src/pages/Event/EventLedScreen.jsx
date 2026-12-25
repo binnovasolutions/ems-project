@@ -349,9 +349,7 @@ export default function EventLedScreen() {
                   className="absolute left-full top-0 h-full ml-3 md:ml-4 flex items-center gap-1.5 md:gap-2 px-4 md:px-6 rounded-full shadow-[0_0_25px_rgba(234,179,8,0.6)] whitespace-nowrap"
                   style={{ background: '#FFE600' }}
                 >
-                  <i className="ph-fill ph-star text-lg md:text-2xl lg:text-[2.6vh]" style={{ color: IC_NAVY }}></i>
-                  <span className="font-black text-lg md:text-2xl lg:text-[2.8vh] tracking-[0.2em]" style={{ color: IC_NAVY }}>VIP</span>
-                  <i className="ph-fill ph-star text-lg md:text-2xl lg:text-[2.6vh]" style={{ color: IC_NAVY }}></i>
+                  <span className="font-black text-xl md:text-3xl lg:text-[3.4vh] tracking-[0.2em]" style={{ color: IC_NAVY }}>VIP</span>
                 </div>
               )}
             </div>
